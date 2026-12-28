@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">音乐</string>
+
+    <!-- 通用 -->
+    <string name="action_back">返回</string>
+    <string name="action_close">关闭</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">确定</string>
+
+    <!-- 首页 -->
+    <string name="header_title">音乐</string>
+    <string name="header_summary">本地音乐 · %1$d 首</string>
+    <string name="action_search">搜索</string>
+    <string name="action_refresh">刷新</string>
+    <string name="search_hint">搜索歌曲、专辑、歌手</string>
+    <string name="search_clear">清除搜索</string>
+
+    <string name="tab_songs">歌曲</string>
+    <string name="tab_albums">专辑</string>
+    <string name="tab_artists">歌手</string>
+    <string name="tab_folders">文件夹</string>
+
+    <!-- 权限与空状态 -->
+    <string name="perm_title">需要访问本地音乐</string>
+    <string name="perm_desc">授予媒体权限后，即可扫描并播放本机音频文件。应用不联网，也不会上传任何内容。</string>
+    <string name="perm_grant">授予权限</string>
+    <string name="perm_settings">前往系统设置</string>
+    <string name="empty_title">还没有找到本地音乐</string>
+    <string name="empty_desc">将 MP3、FLAC、WAV 等音频文件放入手机存储后，再重新扫描。</string>
+    <string name="empty_rescan">重新扫描</string>
+    <string name="loading_scanning">正在扫描本地音乐…</string>
+    <string name="no_search_result">没有找到匹配的音乐</string>
+
+    <!-- 排序 -->
+    <string name="sort_title">排序方式</string>
+    <string name="sort_asc">升序</string>
+    <string name="sort_desc">降序</string>
+    <string name="sort_by_title">按标题</string>
+    <string name="sort_by_artist">按歌手</string>
+    <string name="sort_by_album">按专辑</string>
+    <string name="sort_by_duration">按时长</string>
+    <string name="sort_by_date">按添加时间</string>
+    <string name="sort_by_folder">按文件夹</string>
+    <string name="songs_count">共 %1$d 首</string>
+
+    <!-- 详情 -->
+    <string name="detail_album">专辑</string>
+    <string name="detail_artist">歌手</string>
+    <string name="detail_folder">文件夹</string>
+    <string name="play_all">播放全部</string>
+
+    <!-- 播放 -->
+    <string name="now_playing">正在播放</string>
+    <string name="queue_title">播放队列</string>
+    <string name="queue_count">共 %1$d 首</string>
+    <string name="queue_now">正在播放</string>
+    <string name="queue_up_next">接下来播放</string>
+    <string name="mode_repeat_off">顺序播放</string>
+    <string name="mode_repeat_all">列表循环</string>
+    <string name="mode_repeat_one">单曲循环</string>
+    <string name="mode_shuffle_on">随机播放</string>
+    <string name="cd_play">播放</string>
+    <string name="cd_pause">暂停</string>
+    <string name="cd_next">下一首</string>
+    <string name="cd_previous">上一首</string>
+    <string name="cd_shuffle">随机播放</string>
+    <string name="cd_repeat">循环模式</string>
+    <string name="cd_queue">播放队列</string>
+
+    <!-- 通知 -->
+    <string name="playback_channel_name">播放控制</string>
+    <string name="playback_channel_description">显示正在播放的歌曲并提供播放控制</string>
+    <string name="notification_previous">上一首</string>
+    <string name="notification_next">下一首</string>
+</resources>
