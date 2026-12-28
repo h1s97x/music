@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -226,7 +227,8 @@ fun LibraryHome(
                 .height(280.dp)
                 .background(Brush.verticalGradient(listOf(colors.headerWash, Color.Transparent))),
         )
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        // imePadding keeps the search results (and the "no match" card) above the keyboard.
+        Column(Modifier.fillMaxSize().statusBarsPadding().imePadding()) {
             HomeHeader(
                 count = library.tracks.size,
                 searchActive = ui.searchActive,
