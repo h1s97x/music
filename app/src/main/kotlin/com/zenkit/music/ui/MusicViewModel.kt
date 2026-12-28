@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
@@ -71,6 +72,9 @@ class MusicViewModel(
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
 
+    /** While set, the 250ms tick loop keeps the optimistic seek target instead of reading the controller. */
+    private var seekGuardUntilMs = 0L
+
     init {
         val granted = hasAudioPermission()
         _ui.update { it.copy(permissionGranted = granted) }
@@ -78,6 +82,7 @@ class MusicViewModel(
         viewModelScope.launch {
             while (isActive) {
                 delay(POSITION_TICK_MS)
+                if (SystemClock.elapsedRealtime() < seekGuardUntilMs) continue
                 val controller = connection.controllerOrNull()
                 val state = hub.state.value
                 _positionMs.value = if (controller != null && state.isPlaying) {
@@ -183,8 +188,10 @@ class MusicViewModel(
 
     fun seekTo(positionMs: Long) {
         val target = positionMs.coerceAtLeast(0L)
-        // Optimistic update so the thumb and clock never snap back while the seek is in flight.
+        // Optimistic update so the thumb and clock never snap back while the seek is in flight;
+        // the tick loop skips a few beats so a stale controller position cannot overwrite it either.
         _positionMs.value = target
+        seekGuardUntilMs = SystemClock.elapsedRealtime() + SEEK_SETTLE_MS
         withController { it.seekTo(target) }
     }
 
@@ -229,6 +236,7 @@ class MusicViewModel(
 
     companion object {
         private const val POSITION_TICK_MS = 250L
+        private const val SEEK_SETTLE_MS = 600L
 
         fun factory(app: MusicApplication): ViewModelProvider.Factory = viewModelFactory {
             initializer {
