@@ -7,9 +7,15 @@ import android.net.Uri
 import android.os.Build
 import android.util.LruCache
 import android.util.Size
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,13 +25,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.zenkit.music.domain.format.ArtworkTones
+import com.zenkit.music.ui.theme.MusicDesign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,45 +76,191 @@ object AlbumArtCache {
     }
 }
 
+/** Three distinct states so the UI can show a shimmer only while a cover is actually in flight. */
+private sealed interface ArtLoadState {
+    data object Loading : ArtLoadState
+    data class Ready(val image: ImageBitmap) : ArtLoadState
+    data object Missing : ArtLoadState
+}
+
+private fun initialArtState(albumId: Long): ArtLoadState {
+    val cached = AlbumArtCache.cached(albumId)
+    return when {
+        cached != null -> ArtLoadState.Ready(cached.asImageBitmap())
+        AlbumArtCache.isMissing(albumId) -> ArtLoadState.Missing
+        else -> ArtLoadState.Loading
+    }
+}
+
+@Composable
+private fun rememberAlbumArt(albumId: Long): ArtLoadState {
+    val context = LocalContext.current
+    val state by produceState(initialValue = initialArtState(albumId), key1 = albumId) {
+        if (value is ArtLoadState.Ready) return@produceState
+        val bitmap = if (AlbumArtCache.isMissing(albumId)) {
+            null
+        } else {
+            withContext(Dispatchers.IO) { AlbumArtCache.load(context.applicationContext, albumId) }
+        }
+        value = if (bitmap != null) ArtLoadState.Ready(bitmap.asImageBitmap()) else ArtLoadState.Missing
+    }
+    return state
+}
+
+/**
+ * Deterministic gradient cover used both while artwork loads and permanently for albums
+ * that ship without embedded art, so every card has a distinct, stable look.
+ */
+@Composable
+fun ArtworkPlaceholder(
+    seed: Long,
+    modifier: Modifier = Modifier,
+    iconFraction: Float = 0.42f,
+    shimmer: Boolean = false,
+) {
+    val tones = MusicDesign.colors.placeholderTones
+    val tone = tones[ArtworkTones.index(seed, tones.size)]
+    Box(
+        modifier = modifier.background(Brush.linearGradient(listOf(tone.start, tone.end))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val highlightCenter = Offset(size.width * 0.22f, size.height * 0.18f)
+            val highlightRadius = size.minDimension * 0.85f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.4f), Color.Transparent),
+                    center = highlightCenter,
+                    radius = highlightRadius,
+                ),
+                radius = highlightRadius,
+                center = highlightCenter,
+            )
+            val shadeCenter = Offset(size.width * 0.92f, size.height * 0.96f)
+            val shadeRadius = size.minDimension * 0.72f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(tone.accent.copy(alpha = 0.22f), Color.Transparent),
+                    center = shadeCenter,
+                    radius = shadeRadius,
+                ),
+                radius = shadeRadius,
+                center = shadeCenter,
+            )
+        }
+        if (iconFraction > 0f) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                MusicIcon(
+                    glyph = MusicGlyph.MusicNote,
+                    modifier = Modifier.size(maxWidth * iconFraction),
+                    tint = tone.accent.copy(alpha = 0.9f),
+                )
+            }
+        }
+        if (shimmer) {
+            ShimmerOverlay(modifier = Modifier.matchParentSize())
+        }
+    }
+}
+
+/**
+ * Album cover with a three-stage lifecycle: cached bitmap (instant), tone gradient + shimmer
+ * while loading, and a stable tone gradient when the album has no embedded artwork.
+ */
 @Composable
 fun AlbumArt(
     albumId: Long,
     size: Dp,
     modifier: Modifier = Modifier,
     corner: Dp = 12.dp,
+    shimmer: Boolean = false,
 ) {
-    val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue = AlbumArtCache.cached(albumId), key1 = albumId) {
-        if (value == null && !AlbumArtCache.isMissing(albumId)) {
-            value = withContext(Dispatchers.IO) { AlbumArtCache.load(context.applicationContext, albumId) }
-        }
-    }
-    val scheme = MaterialTheme.colorScheme
+    val state = rememberAlbumArt(albumId)
+    val seed = albumId.coerceAtLeast(0L)
     Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(corner))
-            .background(
-                Brush.linearGradient(
-                    listOf(scheme.primaryContainer, scheme.surfaceVariant),
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        val bmp = bitmap
-        if (bmp != null) {
+        // Kept underneath the real cover so the fade-in never flashes an empty surface.
+        ArtworkPlaceholder(
+            seed = seed,
+            modifier = Modifier.fillMaxSize(),
+            shimmer = shimmer && state is ArtLoadState.Loading,
+        )
+        AnimatedVisibility(
+            visible = state is ArtLoadState.Ready,
+            enter = fadeIn(tween(240)),
+            exit = fadeOut(tween(120)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            val ready = state as? ArtLoadState.Ready ?: return@AnimatedVisibility
             Image(
-                bitmap = bmp.asImageBitmap(),
+                bitmap = ready.image,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-        } else {
-            MusicIcon(
-                glyph = MusicGlyph.MusicNote,
-                modifier = Modifier.size(size * 0.42f),
-                tint = scheme.primary.copy(alpha = 0.7f),
+        }
+    }
+}
+
+/**
+ * Full-bleed now-playing background: the blurred cover when available, otherwise the album's
+ * tone gradient, fading into the page background so foreground text stays readable.
+ */
+@Composable
+fun NowPlayingBackdrop(
+    albumId: Long,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberAlbumArt(albumId)
+    val seed = albumId.coerceAtLeast(0L)
+    val backdrop = MaterialTheme.colorScheme.background
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    Box(modifier = modifier) {
+        ArtworkPlaceholder(
+            seed = seed,
+            modifier = Modifier.matchParentSize(),
+            iconFraction = 0f,
+        )
+        AnimatedVisibility(
+            visible = state is ArtLoadState.Ready,
+            enter = fadeIn(tween(420)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier.matchParentSize(),
+        ) {
+            val ready = state as? ArtLoadState.Ready ?: return@AnimatedVisibility
+            Image(
+                bitmap = ready.image,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = 1.35f
+                        scaleY = 1.35f
+                        alpha = if (canBlur) 0.82f else 0.24f
+                    }
+                    .blur(64.dp),
             )
         }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to backdrop.copy(alpha = 0.28f),
+                        0.42f to backdrop.copy(alpha = 0.62f),
+                        0.8f to backdrop.copy(alpha = 0.94f),
+                        1.0f to backdrop,
+                    ),
+                ),
+        )
     }
 }

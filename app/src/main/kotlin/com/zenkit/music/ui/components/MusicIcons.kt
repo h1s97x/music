@@ -28,7 +28,7 @@ fun MusicIcon(
         val w = size.width
         val h = size.height
         val s = size.minDimension
-        val stroke = Stroke(width = s * 0.09f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val stroke = Stroke(width = s * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         fun p(x: Float, y: Float) = Offset(w * x, h * y)
         fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
             drawLine(tint, p(x1, y1), p(x2, y2), strokeWidth = stroke.width, cap = StrokeCap.Round)
@@ -49,6 +49,8 @@ fun MusicIcon(
                 close()
             }
             drawPath(path, tint)
+            // Stroking the same filled path with a round join softens the corners so filled glyphs match the line icons.
+            drawPath(path, tint, style = Stroke(width = s * 0.075f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
 
         when (glyph) {
@@ -145,7 +147,7 @@ fun MusicIcon(
                     lineTo(w * 0.12f, h * 0.78f)
                     close()
                 }
-                drawPath(path, tint, style = Stroke(width = s * 0.08f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, tint, style = stroke)
             }
             MusicGlyph.MusicNote -> {
                 drawCircle(tint, radius = s * 0.125f, center = p(0.28f, 0.74f))
