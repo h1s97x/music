@@ -76,7 +76,8 @@ fun rememberMusicHaptics(): MusicHaptics {
 
 /**
  * Clickable with a soft spring press-scale, ripple and optional haptic tap.
- * Place it after any `clip(shape)` so the ripple is bounded by the same shape.
+ * Place it right after `clip(shape)` and before `background` / `border` / `padding`, so the
+ * press scale covers the card surface and its content together and the ripple stays clipped.
  */
 @Composable
 fun Modifier.pressClickable(

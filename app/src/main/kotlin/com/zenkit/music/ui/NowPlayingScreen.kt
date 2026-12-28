@@ -357,13 +357,13 @@ private fun BigPlayButton(isPlaying: Boolean, onClick: () -> Unit) {
             .size(76.dp)
             .shadow(14.dp, CircleShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(CircleShape)
-            .background(scheme.primary)
             .pressClickable(
                 haptics = haptics,
                 pressedScale = 0.9f,
                 onClickLabel = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
                 onClick = onClick,
-            ),
+            )
+            .background(scheme.primary),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedPlayPauseGlyph(
@@ -509,9 +509,9 @@ private fun QueueRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
+            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
             .background(if (isCurrent) scheme.primaryContainer else Color.Transparent)
             .then(if (isCurrent) Modifier.border(1.dp, colors.selectedBorder, shape) else Modifier)
-            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -572,9 +572,9 @@ fun MiniPlayer(
             .fillMaxWidth()
             .shadow(16.dp, shape, clip = false, ambientColor = colors.miniPlayerShadow, spotColor = colors.miniPlayerShadow)
             .clip(shape)
+            .pressClickable(haptics = haptics, pressedScale = 0.985f, onClick = onOpen)
             .background(scheme.surface)
-            .border(1.dp, colors.cardBorder, shape)
-            .pressClickable(haptics = haptics, pressedScale = 0.985f, onClick = onOpen),
+            .border(1.dp, colors.cardBorder, shape),
     ) {
         Column {
             Row(
@@ -618,13 +618,13 @@ fun MiniPlayer(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(scheme.primaryContainer)
                         .pressClickable(
                             haptics = haptics,
                             pressedScale = 0.88f,
                             onClickLabel = stringResource(if (state.isPlaying) R.string.cd_pause else R.string.cd_play),
                             onClick = onTogglePlay,
-                        ),
+                        )
+                        .background(scheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedPlayPauseGlyph(

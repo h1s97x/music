@@ -130,15 +130,15 @@ fun RoundIconButton(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(background)
-            .then(
-                if (background == scheme.surface) Modifier.border(1.dp, colors.cardBorder, shape) else Modifier,
-            )
             .pressClickable(
                 haptics = haptics,
                 pressedScale = 0.9f,
                 onClickLabel = contentDescription,
                 onClick = onClick,
+            )
+            .background(background)
+            .then(
+                if (background == scheme.surface) Modifier.border(1.dp, colors.cardBorder, shape) else Modifier,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -158,8 +158,8 @@ fun PillButton(
     Row(
         modifier = modifier
             .clip(MusicPillShape)
-            .background(scheme.primary)
             .pressClickable(haptics = haptics, pressedScale = 0.95f, onClick = onClick)
+            .background(scheme.primary)
             .padding(horizontal = 28.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -390,13 +390,13 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClear: () ->
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(scheme.surfaceVariant)
                     .pressClickable(
                         haptics = haptics,
                         pressedScale = 0.88f,
                         onClickLabel = stringResource(R.string.search_clear),
                         onClick = onClear,
-                    ),
+                    )
+                    .background(scheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 MusicIcon(MusicGlyph.Close, Modifier.size(13.dp), tint = scheme.onSurfaceVariant)
@@ -746,9 +746,9 @@ private fun SortChip(label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(MusicPillShape)
+            .pressClickable(haptics = haptics, pressedScale = 0.94f, onClick = onClick)
             .background(scheme.surface)
             .border(1.dp, colors.cardBorder, MusicPillShape)
-            .pressClickable(haptics = haptics, pressedScale = 0.94f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -773,9 +773,9 @@ fun TrackRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(MusicRowShape)
+            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
             .background(if (isCurrent) scheme.primaryContainer else scheme.surface)
             .border(1.dp, if (isCurrent) colors.selectedBorder else colors.cardBorder, MusicRowShape)
-            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -849,9 +849,9 @@ private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Mo
         modifier = modifier
             .fillMaxWidth()
             .clip(MusicCardShape)
+            .pressClickable(haptics = haptics, pressedScale = 0.97f, onClick = onClick)
             .background(scheme.surface)
             .border(1.dp, colors.cardBorder, MusicCardShape)
-            .pressClickable(haptics = haptics, pressedScale = 0.97f, onClick = onClick)
             .padding(10.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -901,9 +901,9 @@ private fun ArtistsTab(artists: List<Artist>, query: String, onOpenArtist: (Stri
                     .animateItem()
                     .staggeredAppear(index = index, key = artist.name)
                     .clip(MusicRowShape)
+                    .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = { onOpenArtist(artist.name) })
                     .background(scheme.surface)
                     .border(1.dp, colors.cardBorder, MusicRowShape)
-                    .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = { onOpenArtist(artist.name) })
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -977,9 +977,9 @@ private fun FoldersTab(folders: List<Folder>, query: String, onOpenFolder: (Stri
                     .animateItem()
                     .staggeredAppear(index = index, key = folder.path)
                     .clip(MusicRowShape)
+                    .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = { onOpenFolder(folder.path) })
                     .background(scheme.surface)
                     .border(1.dp, colors.cardBorder, MusicRowShape)
-                    .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = { onOpenFolder(folder.path) })
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1313,8 +1313,8 @@ private fun SortOptionRow(label: String, selected: Boolean, onClick: () -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .clip(MusicSmallShape)
-            .background(if (selected) scheme.primaryContainer else Color.Transparent)
             .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
+            .background(if (selected) scheme.primaryContainer else Color.Transparent)
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
