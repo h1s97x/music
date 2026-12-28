@@ -60,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +99,7 @@ import com.zenkit.music.ui.components.MusicGlyph
 import com.zenkit.music.ui.components.MusicIcon
 import com.zenkit.music.ui.components.ShimmerOverlay
 import com.zenkit.music.ui.components.SkeletonBlock
+import kotlinx.coroutines.launch
 import com.zenkit.music.ui.components.pressClickable
 import com.zenkit.music.ui.components.rememberMusicHaptics
 import com.zenkit.music.ui.components.staggeredAppear
@@ -1255,6 +1257,13 @@ fun SortDialog(
 ) {
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Let the sheet slide down first so the list reorders behind a closing sheet instead of popping.
+    val hideThenSelect: (TrackSortKey) -> Unit = { key ->
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) onSelectKey(key)
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -1279,7 +1288,7 @@ fun SortDialog(
                 SortOptionRow(
                     label = stringResource(sortLabelRes(key)),
                     selected = key == sortKey,
-                    onClick = { onSelectKey(key) },
+                    onClick = { hideThenSelect(key) },
                 )
             }
             Spacer(Modifier.height(8.dp))
