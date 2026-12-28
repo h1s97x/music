@@ -181,7 +181,12 @@ class MusicViewModel(
 
     fun previous() = withController { it.seekToPrevious() }
 
-    fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs.coerceAtLeast(0L)) }
+    fun seekTo(positionMs: Long) {
+        val target = positionMs.coerceAtLeast(0L)
+        // Optimistic update so the thumb and clock never snap back while the seek is in flight.
+        _positionMs.value = target
+        withController { it.seekTo(target) }
+    }
 
     fun toggleShuffle() = withController { controller ->
         controller.shuffleModeEnabled = !hub.state.value.shuffle

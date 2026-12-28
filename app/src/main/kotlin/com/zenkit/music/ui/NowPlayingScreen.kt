@@ -1,7 +1,20 @@
 package com.zenkit.music.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,11 +46,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,10 +63,18 @@ import com.zenkit.music.domain.format.TimeFormat
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.ui.components.AlbumArt
+import com.zenkit.music.ui.components.AnimatedPlayPauseGlyph
+import com.zenkit.music.ui.components.EqualizerBars
 import com.zenkit.music.ui.components.MusicGlyph
 import com.zenkit.music.ui.components.MusicIcon
+import com.zenkit.music.ui.components.NowPlayingBackdrop
+import com.zenkit.music.ui.components.pressClickable
+import com.zenkit.music.ui.components.rememberMusicHaptics
+import com.zenkit.music.ui.theme.MusicDesign
 import com.zenkit.music.ui.theme.MusicLargeShape
 import com.zenkit.music.ui.theme.MusicPillShape
+import com.zenkit.music.ui.theme.MusicSmallShape
+import kotlinx.coroutines.launch
 
 @Composable
 fun NowPlayingScreen(
@@ -71,7 +93,14 @@ fun NowPlayingScreen(
     val scheme = MaterialTheme.colorScheme
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val duration = state.durationOrTrack
-    val sliderFraction = (dragFraction ?: TimeFormat.progress(positionMs, duration)).coerceIn(0f, 1f)
+    val targetFraction = (dragFraction ?: TimeFormat.progress(positionMs, duration)).coerceIn(0f, 1f)
+    // Glide between 250 ms position ticks while playing; follow the finger 1:1 while dragging.
+    val glidingFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = tween(durationMillis = 260, easing = LinearEasing),
+        label = "progressGlide",
+    )
+    val sliderFraction = (dragFraction ?: glidingFraction).coerceIn(0f, 1f)
     val displayPosition = if (dragFraction != null) {
         TimeFormat.positionFromProgress(sliderFraction, duration)
     } else {
@@ -81,16 +110,9 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        scheme.primaryContainer,
-                        scheme.background,
-                        scheme.background,
-                    ),
-                ),
-            ),
+            .background(scheme.background),
     ) {
+        NowPlayingBackdrop(albumId = track.albumId, modifier = Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -99,7 +121,7 @@ fun NowPlayingScreen(
                 .padding(horizontal = 24.dp),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RoundIconButton(
@@ -107,6 +129,9 @@ fun NowPlayingScreen(
                     contentDescription = stringResource(R.string.action_close),
                     onClick = onClose,
                     background = Color.Transparent,
+                    tint = scheme.onBackground,
+                    size = 44.dp,
+                    iconSize = 24.dp,
                 )
                 Column(
                     modifier = Modifier.weight(1f),
@@ -117,50 +142,92 @@ fun NowPlayingScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.onSurfaceVariant,
                     )
-                    Text(
-                        text = track.album,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    AnimatedContent(
+                        targetState = track.album,
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 }) togetherWith
+                                fadeOut(tween(120))
+                        },
+                        label = "nowPlayingAlbum",
+                    ) { album ->
+                        Text(
+                            text = album,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = scheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 RoundIconButton(
                     glyph = MusicGlyph.Queue,
                     contentDescription = stringResource(R.string.cd_queue),
                     onClick = onOpenQueue,
                     background = Color.Transparent,
+                    tint = scheme.onBackground,
+                    size = 44.dp,
+                    iconSize = 22.dp,
                 )
             }
 
             Box(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val artSize = minOf(maxWidth, maxHeight)
-                    AlbumArt(albumId = track.albumId, size = artSize, corner = 28.dp)
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val artSize = minOf(maxWidth, maxHeight).coerceAtMost(340.dp)
+                    val artShape = RoundedCornerShape(30.dp)
+                    val shadowColor = scheme.onBackground.copy(alpha = 0.22f)
+                    AnimatedContent(
+                        targetState = track.albumId,
+                        transitionSpec = {
+                            (fadeIn(tween(300)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f)) togetherWith
+                                (fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 1.04f))
+                        },
+                        label = "nowPlayingCover",
+                    ) { albumId ->
+                        Box(
+                            modifier = Modifier
+                                .size(artSize)
+                                .shadow(22.dp, artShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
+                                .clip(artShape),
+                        ) {
+                            AlbumArt(albumId = albumId, size = artSize, corner = 30.dp, shimmer = true)
+                        }
+                    }
                 }
             }
 
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            AnimatedContent(
+                targetState = track,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 3 }) togetherWith
+                        (fadeOut(tween(140)) + slideOutVertically(tween(180)) { -it / 3 })
+                },
+                label = "nowPlayingMeta",
+            ) { current ->
+                Column {
+                    Text(
+                        text = current.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = scheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "${current.artist} · ${current.album}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = "${track.artist} · ${track.album}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(12.dp))
 
             Slider(
                 value = sliderFraction,
@@ -177,43 +244,55 @@ fun NowPlayingScreen(
                 colors = SliderDefaults.colors(
                     thumbColor = scheme.primary,
                     activeTrackColor = scheme.primary,
-                    inactiveTrackColor = scheme.outlineVariant,
+                    inactiveTrackColor = scheme.onSurfaceVariant.copy(alpha = 0.28f),
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
                 Text(
                     text = TimeFormat.duration(displayPosition),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = if (dragFraction != null) scheme.primary else scheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = TimeFormat.duration(duration),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant,
                 )
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
+                val shuffleTint by animateColorAsState(
+                    targetValue = if (state.shuffle) scheme.primary else scheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "shuffleTint",
+                )
+                val shuffleBackground by animateColorAsState(
+                    targetValue = if (state.shuffle) scheme.primaryContainer else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "shuffleBackground",
+                )
                 RoundIconButton(
                     glyph = MusicGlyph.Shuffle,
                     contentDescription = stringResource(R.string.cd_shuffle),
                     onClick = onToggleShuffle,
-                    tint = if (state.shuffle) scheme.primary else scheme.onSurfaceVariant,
-                    background = if (state.shuffle) scheme.primaryContainer else Color.Transparent,
+                    tint = shuffleTint,
+                    background = shuffleBackground,
+                    size = 44.dp,
+                    iconSize = 22.dp,
                 )
                 RoundIconButton(
                     glyph = MusicGlyph.Previous,
                     contentDescription = stringResource(R.string.cd_previous),
                     onClick = onPrevious,
-                    size = 52.dp,
-                    iconSize = 26.dp,
+                    size = 56.dp,
+                    iconSize = 28.dp,
                     tint = scheme.onBackground,
                     background = Color.Transparent,
                 )
@@ -222,27 +301,47 @@ fun NowPlayingScreen(
                     glyph = MusicGlyph.Next,
                     contentDescription = stringResource(R.string.cd_next),
                     onClick = onNext,
-                    size = 52.dp,
-                    iconSize = 26.dp,
+                    size = 56.dp,
+                    iconSize = 28.dp,
                     tint = scheme.onBackground,
                     background = Color.Transparent,
+                )
+                val repeatActive = state.repeatMode != RepeatMode.OFF
+                val repeatTint by animateColorAsState(
+                    targetValue = if (repeatActive) scheme.primary else scheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "repeatTint",
+                )
+                val repeatBackground by animateColorAsState(
+                    targetValue = if (repeatActive) scheme.primaryContainer else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "repeatBackground",
                 )
                 RoundIconButton(
                     glyph = if (state.repeatMode == RepeatMode.ONE) MusicGlyph.RepeatOne else MusicGlyph.Repeat,
                     contentDescription = stringResource(R.string.cd_repeat),
                     onClick = onCycleRepeat,
-                    tint = if (state.repeatMode != RepeatMode.OFF) scheme.primary else scheme.onSurfaceVariant,
-                    background = if (state.repeatMode != RepeatMode.OFF) scheme.primaryContainer else Color.Transparent,
+                    tint = repeatTint,
+                    background = repeatBackground,
+                    size = 44.dp,
+                    iconSize = 22.dp,
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = modeSummary(state),
+            Spacer(Modifier.height(10.dp))
+            AnimatedContent(
+                targetState = modeSummary(state),
+                transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(140)) },
                 modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.onSurfaceVariant,
-            )
+                contentAlignment = Alignment.Center,
+                label = "modeSummary",
+            ) { summary ->
+                Text(
+                    text = summary,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(12.dp))
         }
     }
@@ -251,20 +350,25 @@ fun NowPlayingScreen(
 @Composable
 private fun BigPlayButton(isPlaying: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val haptics = rememberMusicHaptics()
+    val shadowColor = scheme.primary.copy(alpha = 0.45f)
     Box(
         modifier = Modifier
-            .size(72.dp)
+            .size(76.dp)
+            .shadow(14.dp, CircleShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(CircleShape)
             .background(scheme.primary)
-            .clickable(
+            .pressClickable(
+                haptics = haptics,
+                pressedScale = 0.9f,
                 onClickLabel = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
     ) {
-        MusicIcon(
-            glyph = if (isPlaying) MusicGlyph.Pause else MusicGlyph.Play,
-            modifier = Modifier.size(30.dp),
+        AnimatedPlayPauseGlyph(
+            playing = isPlaying,
+            modifier = Modifier.size(32.dp),
             tint = scheme.onPrimary,
         )
     }
@@ -295,34 +399,48 @@ fun QueueSheet(
 ) {
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    // Play the sheet's exit animation first, then switch the track so the transition never cuts abruptly.
+    val hideThenSelect: (Int) -> Unit = { position ->
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) onSelect(position)
+        }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = scheme.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { SheetDragHandle() },
     ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 8.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 10.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.queue_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleLarge,
                     color = scheme.onSurface,
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.queue_count, state.tracks.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(MusicPillShape)
+                        .background(scheme.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.queue_count, state.tracks.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
             }
             val upcoming = state.upcomingPositions()
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 val current = state.currentTrack
@@ -336,7 +454,8 @@ fun QueueSheet(
                             subtitle = current.artist,
                             albumId = current.albumId,
                             isCurrent = true,
-                            onClick = { onSelect(state.cursor) },
+                            isPlaying = state.isPlaying,
+                            onClick = { hideThenSelect(state.cursor) },
                         )
                     }
                 }
@@ -352,7 +471,8 @@ fun QueueSheet(
                                 subtitle = track.artist,
                                 albumId = track.albumId,
                                 isCurrent = false,
-                                onClick = { onSelect(position) },
+                                isPlaying = false,
+                                onClick = { hideThenSelect(position) },
                             )
                         }
                     }
@@ -378,19 +498,24 @@ private fun QueueRow(
     subtitle: String,
     albumId: Long,
     isCurrent: Boolean,
+    isPlaying: Boolean,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    val shape = MusicSmallShape
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(shape)
             .background(if (isCurrent) scheme.primaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .then(if (isCurrent) Modifier.border(1.dp, colors.selectedBorder, shape) else Modifier)
+            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(albumId = albumId, size = 40.dp, corner = 8.dp)
+        AlbumArt(albumId = albumId, size = 44.dp, corner = 12.dp)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -401,7 +526,7 @@ private fun QueueRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -411,7 +536,12 @@ private fun QueueRow(
             )
         }
         if (isCurrent) {
-            MusicIcon(MusicGlyph.MusicNote, Modifier.size(16.dp), tint = scheme.primary)
+            Spacer(Modifier.width(8.dp))
+            EqualizerBars(
+                playing = isPlaying,
+                modifier = Modifier.size(width = 16.dp, height = 14.dp),
+                tint = scheme.primary,
+            )
         }
     }
 }
@@ -428,66 +558,99 @@ fun MiniPlayer(
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
-    val fraction = TimeFormat.progress(positionMs, state.durationOrTrack)
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    val shape = MusicLargeShape
+    val rawFraction = TimeFormat.progress(positionMs, state.durationOrTrack).coerceIn(0f, 1f)
+    val fraction by animateFloatAsState(
+        targetValue = rawFraction,
+        animationSpec = tween(durationMillis = 260, easing = LinearEasing),
+        label = "miniProgress",
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(MusicLargeShape)
+            .shadow(16.dp, shape, clip = false, ambientColor = colors.miniPlayerShadow, spotColor = colors.miniPlayerShadow)
+            .clip(shape)
             .background(scheme.surface)
-            .clickable(onClick = onOpen),
+            .border(1.dp, colors.cardBorder, shape)
+            .pressClickable(haptics = haptics, pressedScale = 0.985f, onClick = onOpen),
     ) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                    .padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AlbumArt(albumId = track.albumId, size = 44.dp, corner = 10.dp)
+                AlbumArt(albumId = track.albumId, size = 46.dp, corner = 12.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(1.dp))
-                    Text(
-                        text = track.artist,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    AnimatedContent(
+                        targetState = track,
+                        transitionSpec = {
+                            (fadeIn(tween(200)) + slideInVertically(tween(220)) { it / 2 }) togetherWith
+                                fadeOut(tween(120))
+                        },
+                        label = "miniTrack",
+                    ) { current ->
+                        Column {
+                            Text(
+                                text = current.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(1.dp))
+                            Text(
+                                text = current.artist,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(scheme.primaryContainer)
+                        .pressClickable(
+                            haptics = haptics,
+                            pressedScale = 0.88f,
+                            onClickLabel = stringResource(if (state.isPlaying) R.string.cd_pause else R.string.cd_play),
+                            onClick = onTogglePlay,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AnimatedPlayPauseGlyph(
+                        playing = state.isPlaying,
+                        modifier = Modifier.size(18.dp),
+                        tint = scheme.primary,
                     )
                 }
-                RoundIconButton(
-                    glyph = if (state.isPlaying) MusicGlyph.Pause else MusicGlyph.Play,
-                    contentDescription = stringResource(if (state.isPlaying) R.string.cd_pause else R.string.cd_play),
-                    onClick = onTogglePlay,
-                    background = scheme.primaryContainer,
-                    tint = scheme.primary,
-                )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(2.dp))
                 RoundIconButton(
                     glyph = MusicGlyph.Next,
                     contentDescription = stringResource(R.string.cd_next),
                     onClick = onNext,
                     background = Color.Transparent,
                     tint = scheme.onSurface,
+                    size = 40.dp,
+                    iconSize = 20.dp,
                 )
             }
             Box(Modifier.fillMaxWidth().height(3.dp).background(scheme.outlineVariant)) {
-                if (fraction > 0f) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(fraction)
-                            .height(3.dp)
-                            .background(scheme.primary),
-                    )
-                }
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction)
+                        .height(3.dp)
+                        .background(scheme.primary),
+                )
             }
         }
     }

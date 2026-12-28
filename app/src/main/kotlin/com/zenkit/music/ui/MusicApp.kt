@@ -1,8 +1,20 @@
 package com.zenkit.music.ui
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,58 +62,97 @@ fun MusicApp(viewModel: MusicViewModel) {
         }
     }
 
-    val album = ui.openAlbumId?.let { id -> library.albums.firstOrNull { it.id == id } }
-    val artist = ui.openArtistName?.let { name -> library.artists.firstOrNull { it.name == name } }
-    val folder = ui.openFolderPath?.let { path -> library.folders.firstOrNull { it.path == path } }
+    // Keyed pages resolve their data from the key itself so exit transitions keep rendering their own content.
+    val pageKey = when {
+        ui.openAlbumId != null -> "album:${ui.openAlbumId}"
+        ui.openArtistName != null -> "artist:${ui.openArtistName}"
+        ui.openFolderPath != null -> "folder:${ui.openFolderPath}"
+        else -> HOME_PAGE
+    }
     val showPlayer = ui.playerOpen && playback.currentTrack != null
+    val showMiniPlayer = playback.currentTrack != null && !showPlayer
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        when {
-            album != null -> AlbumDetail(
-                album = album,
-                playback = playback,
-                onBack = viewModel::closeDetail,
-                onPlayAll = { viewModel.playTracks(album.tracks, 0) },
-                onPlayTrack = { index -> viewModel.playTracks(album.tracks, index) },
-            )
-            artist != null -> ArtistDetail(
-                artist = artist,
-                playback = playback,
-                onBack = viewModel::closeDetail,
-                onPlayAll = { viewModel.playTracks(artist.tracks, 0) },
-                onPlayTrack = { index -> viewModel.playTracks(artist.tracks, index) },
-            )
-            folder != null -> FolderDetail(
-                folder = folder,
-                playback = playback,
-                onBack = viewModel::closeDetail,
-                onPlayAll = { viewModel.playTracks(folder.tracks, 0) },
-                onPlayTrack = { index -> viewModel.playTracks(folder.tracks, index) },
-            )
-            else -> LibraryHome(
-                ui = ui,
-                library = library,
-                playback = playback,
-                onTab = viewModel::selectTab,
-                onQuery = viewModel::setQuery,
-                onToggleSearch = viewModel::toggleSearch,
-                onClearQuery = viewModel::clearQuery,
-                onRefresh = viewModel::refresh,
-                onShowSort = viewModel::showSortDialog,
-                onGrantPermission = {
-                    permissionLauncher.launch(
-                        AudioPermissionRules.requestPermissions(android.os.Build.VERSION.SDK_INT).toTypedArray(),
-                    )
-                },
-                onOpenSettings = viewModel::openAppSettings,
-                onPlayTracks = viewModel::playTracks,
-                onOpenAlbum = viewModel::openAlbum,
-                onOpenArtist = viewModel::openArtist,
-                onOpenFolder = viewModel::openFolder,
-            )
+        AnimatedContent(
+            targetState = pageKey,
+            transitionSpec = {
+                val pushing = targetState != HOME_PAGE
+                val enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { if (pushing) it / 4 else -it / 8 } +
+                    fadeIn(tween(240))
+                val exit = slideOutHorizontally(tween(320, easing = FastOutSlowInEasing)) { if (pushing) -it / 8 else it / 4 } +
+                    fadeOut(tween(200))
+                enter togetherWith exit
+            },
+            modifier = Modifier.fillMaxSize(),
+            label = "pages",
+        ) { key ->
+            when {
+                key.startsWith("album:") -> {
+                    val album = library.albums.firstOrNull { it.id == key.removePrefix("album:").toLongOrNull() }
+                    if (album != null) {
+                        AlbumDetail(
+                            album = album,
+                            playback = playback,
+                            onBack = viewModel::closeDetail,
+                            onPlayAll = { viewModel.playTracks(album.tracks, 0) },
+                            onPlayTrack = { index -> viewModel.playTracks(album.tracks, index) },
+                        )
+                    }
+                }
+                key.startsWith("artist:") -> {
+                    val artist = library.artists.firstOrNull { it.name == key.removePrefix("artist:") }
+                    if (artist != null) {
+                        ArtistDetail(
+                            artist = artist,
+                            playback = playback,
+                            onBack = viewModel::closeDetail,
+                            onPlayAll = { viewModel.playTracks(artist.tracks, 0) },
+                            onPlayTrack = { index -> viewModel.playTracks(artist.tracks, index) },
+                        )
+                    }
+                }
+                key.startsWith("folder:") -> {
+                    val folder = library.folders.firstOrNull { it.path == key.removePrefix("folder:") }
+                    if (folder != null) {
+                        FolderDetail(
+                            folder = folder,
+                            playback = playback,
+                            onBack = viewModel::closeDetail,
+                            onPlayAll = { viewModel.playTracks(folder.tracks, 0) },
+                            onPlayTrack = { index -> viewModel.playTracks(folder.tracks, index) },
+                        )
+                    }
+                }
+                else -> LibraryHome(
+                    ui = ui,
+                    library = library,
+                    playback = playback,
+                    onTab = viewModel::selectTab,
+                    onQuery = viewModel::setQuery,
+                    onToggleSearch = viewModel::toggleSearch,
+                    onClearQuery = viewModel::clearQuery,
+                    onRefresh = viewModel::refresh,
+                    onShowSort = viewModel::showSortDialog,
+                    onGrantPermission = {
+                        permissionLauncher.launch(
+                            AudioPermissionRules.requestPermissions(Build.VERSION.SDK_INT).toTypedArray(),
+                        )
+                    },
+                    onOpenSettings = viewModel::openAppSettings,
+                    onPlayTracks = viewModel::playTracks,
+                    onOpenAlbum = viewModel::openAlbum,
+                    onOpenArtist = viewModel::openArtist,
+                    onOpenFolder = viewModel::openFolder,
+                )
+            }
         }
 
-        if (playback.currentTrack != null && !showPlayer) {
+        AnimatedVisibility(
+            visible = showMiniPlayer,
+            enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it + 24 } + fadeIn(tween(220)),
+            exit = slideOutVertically(tween(240)) { it + 24 } + fadeOut(tween(180)),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
             MiniPlayer(
                 state = playback,
                 positionMs = positionMs,
@@ -109,13 +160,16 @@ fun MusicApp(viewModel: MusicViewModel) {
                 onTogglePlay = viewModel::togglePlayPause,
                 onNext = viewModel::next,
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             )
         }
 
-        if (showPlayer) {
+        AnimatedVisibility(
+            visible = showPlayer,
+            enter = slideInVertically(tween(380, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(220)),
+            exit = slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(240)),
+        ) {
             NowPlayingScreen(
                 state = playback,
                 positionMs = positionMs,
@@ -154,3 +208,5 @@ fun MusicApp(viewModel: MusicViewModel) {
         }
     }
 }
+
+private const val HOME_PAGE = "home"
