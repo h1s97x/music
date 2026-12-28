@@ -1,7 +1,26 @@
 package com.zenkit.music.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -9,9 +28,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,34 +41,45 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.zenkit.music.R
+import com.zenkit.music.domain.format.ArtworkTones
 import com.zenkit.music.domain.format.TimeFormat
 import com.zenkit.music.domain.format.TrackText
 import com.zenkit.music.domain.library.Album
@@ -59,14 +92,24 @@ import com.zenkit.music.domain.library.TrackSorter
 import com.zenkit.music.domain.model.Track
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.ui.components.AlbumArt
+import com.zenkit.music.ui.components.ArtworkPlaceholder
+import com.zenkit.music.ui.components.EqualizerBars
 import com.zenkit.music.ui.components.MusicGlyph
 import com.zenkit.music.ui.components.MusicIcon
+import com.zenkit.music.ui.components.ShimmerOverlay
+import com.zenkit.music.ui.components.SkeletonBlock
+import com.zenkit.music.ui.components.pressClickable
+import com.zenkit.music.ui.components.rememberMusicHaptics
+import com.zenkit.music.ui.components.staggeredAppear
 import com.zenkit.music.ui.theme.MusicCardShape
+import com.zenkit.music.ui.theme.MusicDesign
 import com.zenkit.music.ui.theme.MusicLargeShape
 import com.zenkit.music.ui.theme.MusicPillShape
+import com.zenkit.music.ui.theme.MusicRowShape
 import com.zenkit.music.ui.theme.MusicSmallShape
 
-private val ListBottomPadding = 124.dp
+private val ListBottomPadding = 132.dp
+private val TabularNumbers = "tnum"
 
 @Composable
 fun RoundIconButton(
@@ -74,17 +117,29 @@ fun RoundIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 40.dp,
+    size: Dp = 42.dp,
     iconSize: Dp = 20.dp,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     background: Color = MaterialTheme.colorScheme.surface,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    val shape = CircleShape
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .clip(shape)
             .background(background)
-            .clickable(onClickLabel = contentDescription, onClick = onClick),
+            .then(
+                if (background == scheme.surface) Modifier.border(1.dp, colors.cardBorder, shape) else Modifier,
+            )
+            .pressClickable(
+                haptics = haptics,
+                pressedScale = 0.9f,
+                onClickLabel = contentDescription,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         MusicIcon(glyph, Modifier.size(iconSize), tint)
@@ -99,11 +154,12 @@ fun PillButton(
     glyph: MusicGlyph? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val haptics = rememberMusicHaptics()
     Row(
         modifier = modifier
             .clip(MusicPillShape)
             .background(scheme.primary)
-            .clickable(onClick = onClick)
+            .pressClickable(haptics = haptics, pressedScale = 0.95f, onClick = onClick)
             .padding(horizontal = 28.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -118,6 +174,16 @@ fun PillButton(
             fontWeight = FontWeight.SemiBold,
         )
     }
+}
+
+private enum class HomeContent { Permission, Loading, Empty, Songs, Albums, Artists, Folders }
+
+private fun contentOrder(content: HomeContent): Int = when (content) {
+    HomeContent.Songs -> 0
+    HomeContent.Albums -> 1
+    HomeContent.Artists -> 2
+    HomeContent.Folders -> 3
+    else -> -1
 }
 
 @Composable
@@ -138,64 +204,112 @@ fun LibraryHome(
     onOpenArtist: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        HomeHeader(
-            count = library.tracks.size,
-            onToggleSearch = onToggleSearch,
-            onRefresh = onRefresh,
-        )
-        if (ui.searchActive) {
-            SearchField(query = ui.query, onQuery = onQuery, onClear = onClearQuery)
-            Spacer(Modifier.height(10.dp))
+    val colors = MusicDesign.colors
+    val content = when {
+        !ui.permissionGranted -> HomeContent.Permission
+        ui.loading && library.isEmpty -> HomeContent.Loading
+        library.isEmpty -> HomeContent.Empty
+        else -> when (ui.tab) {
+            LibraryTab.SONGS -> HomeContent.Songs
+            LibraryTab.ALBUMS -> HomeContent.Albums
+            LibraryTab.ARTISTS -> HomeContent.Artists
+            LibraryTab.FOLDERS -> HomeContent.Folders
         }
-        TabBar(selected = ui.tab, onSelect = onTab)
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !ui.permissionGranted -> PermissionCard(onGrant = onGrantPermission, onSettings = onOpenSettings)
-                ui.loading && library.isEmpty -> LoadingCard()
-                library.isEmpty -> EmptyCard(onRescan = onRefresh)
-                ui.tab == LibraryTab.SONGS -> SongsTab(
-                    tracks = library.tracks,
-                    query = ui.query,
-                    sortKey = ui.sortKey,
-                    ascending = ui.sortAscending,
-                    playback = playback,
-                    onShowSort = onShowSort,
-                    onPlayTracks = onPlayTracks,
-                )
-                ui.tab == LibraryTab.ALBUMS -> AlbumsTab(
-                    albums = library.albums,
-                    query = ui.query,
-                    onOpenAlbum = onOpenAlbum,
-                )
-                ui.tab == LibraryTab.ARTISTS -> ArtistsTab(
-                    artists = library.artists,
-                    query = ui.query,
-                    onOpenArtist = onOpenArtist,
-                )
-                else -> FoldersTab(
-                    folders = library.folders,
-                    query = ui.query,
-                    onOpenFolder = onOpenFolder,
-                )
+    }
+    Box(Modifier.fillMaxSize()) {
+        // Soft green wash behind the header, fading into the page background.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(280.dp)
+                .background(Brush.verticalGradient(listOf(colors.headerWash, Color.Transparent))),
+        )
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            HomeHeader(
+                count = library.tracks.size,
+                searchActive = ui.searchActive,
+                onToggleSearch = onToggleSearch,
+                onRefresh = onRefresh,
+            )
+            AnimatedVisibility(
+                visible = ui.searchActive,
+                enter = expandVertically(tween(240, easing = FastOutSlowInEasing), expandFrom = Alignment.Top) +
+                    fadeIn(tween(200)),
+                exit = shrinkVertically(tween(200), shrinkTowards = Alignment.Top) +
+                    fadeOut(tween(140)),
+            ) {
+                Column {
+                    SearchField(query = ui.query, onQuery = onQuery, onClear = onClearQuery)
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            TabBar(selected = ui.tab, onSelect = onTab)
+            Spacer(Modifier.height(10.dp))
+            AnimatedContent(
+                targetState = content,
+                transitionSpec = {
+                    val direction = if (contentOrder(targetState) >= contentOrder(initialState)) 1 else -1
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) {
+                        direction * it / 10
+                    }) togetherWith (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) {
+                        -direction * it / 12
+                    })
+                },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                label = "homeContent",
+            ) { target ->
+                Box(Modifier.fillMaxSize()) {
+                    when (target) {
+                        HomeContent.Permission -> PermissionCard(onGrant = onGrantPermission, onSettings = onOpenSettings)
+                        HomeContent.Loading -> LoadingCard()
+                        HomeContent.Empty -> EmptyCard(onRescan = onRefresh)
+                        HomeContent.Songs -> SongsTab(
+                            tracks = library.tracks,
+                            query = ui.query,
+                            sortKey = ui.sortKey,
+                            ascending = ui.sortAscending,
+                            playback = playback,
+                            onShowSort = onShowSort,
+                            onPlayTracks = onPlayTracks,
+                        )
+                        HomeContent.Albums -> AlbumsTab(
+                            albums = library.albums,
+                            query = ui.query,
+                            onOpenAlbum = onOpenAlbum,
+                        )
+                        HomeContent.Artists -> ArtistsTab(
+                            artists = library.artists,
+                            query = ui.query,
+                            onOpenArtist = onOpenArtist,
+                        )
+                        HomeContent.Folders -> FoldersTab(
+                            folders = library.folders,
+                            query = ui.query,
+                            onOpenFolder = onOpenFolder,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HomeHeader(count: Int, onToggleSearch: () -> Unit, onRefresh: () -> Unit) {
+private fun HomeHeader(
+    count: Int,
+    searchActive: Boolean,
+    onToggleSearch: () -> Unit,
+    onRefresh: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.header_title),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineLarge,
                 color = scheme.onBackground,
             )
             Spacer(Modifier.height(2.dp))
@@ -209,7 +323,8 @@ private fun HomeHeader(count: Int, onToggleSearch: () -> Unit, onRefresh: () -> 
             glyph = MusicGlyph.Search,
             contentDescription = stringResource(R.string.action_search),
             onClick = onToggleSearch,
-            background = scheme.surface,
+            tint = if (searchActive) scheme.primary else scheme.onSurface,
+            background = if (searchActive) scheme.primaryContainer else scheme.surface,
         )
         Spacer(Modifier.width(8.dp))
         RoundIconButton(
@@ -224,12 +339,21 @@ private fun HomeHeader(count: Int, onToggleSearch: () -> Unit, onRefresh: () -> 
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, onClear: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .clip(MusicPillShape)
             .background(scheme.surface)
+            .border(1.dp, colors.cardBorder, MusicPillShape)
             .padding(horizontal = 16.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -239,15 +363,17 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClear: () ->
             value = query,
             onValueChange = onQuery,
             singleLine = true,
-            textStyle = TextStyle(color = scheme.onSurface, fontSize = 15.sp),
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
             cursorBrush = SolidColor(scheme.primary),
-            modifier = Modifier.weight(1f).padding(vertical = 11.dp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+            modifier = Modifier.weight(1f).focusRequester(focusRequester).padding(vertical = 11.dp),
             decorationBox = { inner ->
                 Box {
                     if (query.isEmpty()) {
                         Text(
                             text = stringResource(R.string.search_hint),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = scheme.onSurfaceVariant,
                         )
                     }
@@ -255,15 +381,25 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClear: () ->
                 }
             },
         )
-        if (query.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = scaleIn(tween(160)) + fadeIn(tween(160)),
+            exit = scaleOut(tween(140)) + fadeOut(tween(120)),
+        ) {
             Box(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .clickable(onClickLabel = stringResource(R.string.search_clear), onClick = onClear),
+                    .background(scheme.surfaceVariant)
+                    .pressClickable(
+                        haptics = haptics,
+                        pressedScale = 0.88f,
+                        onClickLabel = stringResource(R.string.search_clear),
+                        onClick = onClear,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                MusicIcon(MusicGlyph.Close, Modifier.size(14.dp), tint = scheme.onSurfaceVariant)
+                MusicIcon(MusicGlyph.Close, Modifier.size(13.dp), tint = scheme.onSurfaceVariant)
             }
         }
     }
@@ -272,32 +408,58 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClear: () ->
 @Composable
 private fun TabBar(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    val tabs = LibraryTab.entries
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
             .clip(MusicPillShape)
-            .background(scheme.surfaceVariant)
+            .background(colors.tabTrack)
             .padding(4.dp),
     ) {
-        LibraryTab.entries.forEach { tab ->
-            val active = tab == selected
+        val segment = maxWidth / tabs.size
+        val indicatorOffset by animateDpAsState(
+            targetValue = segment * tabs.indexOf(selected).coerceAtLeast(0),
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+            label = "tabIndicator",
+        )
+        // Sliding pill sits behind the labels and springs to the selected tab.
+        Box(Modifier.matchParentSize()) {
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .offset(x = indicatorOffset)
+                    .width(segment)
+                    .fillMaxHeight()
                     .clip(MusicPillShape)
-                    .background(if (active) scheme.primary else Color.Transparent)
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(tabLabelRes(tab)),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (active) scheme.onPrimary else scheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+                    .background(scheme.surface),
+            )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            tabs.forEach { tab ->
+                val active = tab == selected
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MusicPillShape)
+                        .pressClickable(
+                            haptics = haptics,
+                            pressedScale = 0.94f,
+                            role = Role.Tab,
+                            onClick = { onSelect(tab) },
+                        )
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(tabLabelRes(tab)),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) scheme.primary else scheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -319,9 +481,52 @@ private fun sortLabelRes(key: TrackSortKey): Int = when (key) {
     TrackSortKey.FOLDER -> R.string.sort_by_folder
 }
 
+/** Gently breathing badge used on empty and permission cards. */
+@Composable
+private fun BreathingBadge(
+    glyph: MusicGlyph,
+    seed: Long?,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val transition = rememberInfiniteTransition(label = "badgeBreath")
+    val pulse by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "badgePulse",
+    )
+    Box(
+        modifier = modifier
+            .size(84.dp)
+            .graphicsLayer {
+                scaleX = pulse
+                scaleY = pulse
+            }
+            .clip(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (seed != null) {
+            ArtworkPlaceholder(
+                seed = seed,
+                modifier = Modifier.matchParentSize(),
+                iconFraction = 0.4f,
+            )
+        } else {
+            Box(
+                modifier = Modifier.matchParentSize().background(scheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                MusicIcon(glyph, Modifier.size(34.dp), tint = scheme.primary)
+            }
+        }
+    }
+}
+
 @Composable
 private fun PermissionCard(onGrant: () -> Unit, onSettings: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
     Box(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
@@ -329,35 +534,30 @@ private fun PermissionCard(onGrant: () -> Unit, onSettings: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MusicCardShape)
+                .clip(MusicLargeShape)
                 .background(scheme.surface)
-                .padding(24.dp),
+                .border(1.dp, colors.cardBorder, MusicLargeShape)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier.size(64.dp).clip(CircleShape).background(scheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                MusicIcon(MusicGlyph.Folder, Modifier.size(30.dp), tint = scheme.primary)
-            }
-            Spacer(Modifier.height(16.dp))
+            BreathingBadge(glyph = MusicGlyph.Folder, seed = null)
+            Spacer(Modifier.height(18.dp))
             Text(
                 text = stringResource(R.string.perm_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 color = scheme.onSurface,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.perm_desc),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
             PillButton(text = stringResource(R.string.perm_grant), onClick = onGrant)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             TextButton(onClick = onSettings) {
                 Text(stringResource(R.string.perm_settings), color = scheme.primary)
             }
@@ -368,6 +568,7 @@ private fun PermissionCard(onGrant: () -> Unit, onSettings: () -> Unit) {
 @Composable
 private fun EmptyCard(onRescan: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
     Box(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
         contentAlignment = Alignment.Center,
@@ -375,33 +576,28 @@ private fun EmptyCard(onRescan: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(MusicCardShape)
+                .clip(MusicLargeShape)
                 .background(scheme.surface)
-                .padding(24.dp),
+                .border(1.dp, colors.cardBorder, MusicLargeShape)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                modifier = Modifier.size(64.dp).clip(CircleShape).background(scheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                MusicIcon(MusicGlyph.MusicNote, Modifier.size(30.dp), tint = scheme.primary)
-            }
-            Spacer(Modifier.height(16.dp))
+            BreathingBadge(glyph = MusicGlyph.MusicNote, seed = 3L)
+            Spacer(Modifier.height(18.dp))
             Text(
                 text = stringResource(R.string.empty_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
                 textAlign = TextAlign.Center,
                 color = scheme.onSurface,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.empty_desc),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(22.dp))
             PillButton(text = stringResource(R.string.empty_rescan), onClick = onRescan, glyph = MusicGlyph.Refresh)
         }
     }
@@ -409,38 +605,85 @@ private fun EmptyCard(onRescan: () -> Unit) {
 
 @Composable
 private fun LoadingCard() {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        CircularProgressIndicator(
-            modifier = Modifier.size(28.dp),
-            color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 3.dp,
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.loading_scanning),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                color = scheme.primary,
+                strokeWidth = 2.dp,
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.loading_scanning),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MusicCardShape)
+                .background(scheme.surface),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                repeat(6) { index ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SkeletonBlock(modifier = Modifier.size(46.dp), shape = RoundedCornerShape(12.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            SkeletonBlock(
+                                modifier = Modifier.width(if (index % 2 == 0) 168.dp else 132.dp).height(12.dp),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            SkeletonBlock(modifier = Modifier.width(96.dp).height(10.dp))
+                        }
+                        SkeletonBlock(modifier = Modifier.width(32.dp).height(10.dp))
+                    }
+                }
+            }
+            ShimmerOverlay(modifier = Modifier.matchParentSize())
+        }
     }
 }
 
 @Composable
 private fun NoResult() {
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
     Box(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            MusicIcon(MusicGlyph.Search, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier
+                .clip(MusicLargeShape)
+                .background(scheme.surface)
+                .border(1.dp, colors.cardBorder, MusicLargeShape)
+                .padding(horizontal = 32.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp).clip(CircleShape).background(scheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                MusicIcon(MusicGlyph.Search, Modifier.size(28.dp), tint = scheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(14.dp))
             Text(
                 text = stringResource(R.string.no_search_result),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
             )
         }
     }
@@ -466,12 +709,12 @@ private fun SongsTab(
     val currentId = playback.currentTrack?.id
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = ListBottomPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "songs-header") {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -489,6 +732,7 @@ private fun SongsTab(
                 isCurrent = track.id == currentId,
                 isPlaying = playback.isPlaying && track.id == currentId,
                 onClick = { onPlayTracks(filtered, index) },
+                modifier = Modifier.animateItem().staggeredAppear(index = index, key = track.id),
             )
         }
     }
@@ -497,11 +741,14 @@ private fun SongsTab(
 @Composable
 private fun SortChip(label: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
     Row(
         modifier = Modifier
             .clip(MusicPillShape)
             .background(scheme.surface)
-            .clickable(onClick = onClick)
+            .border(1.dp, colors.cardBorder, MusicPillShape)
+            .pressClickable(haptics = haptics, pressedScale = 0.94f, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -520,16 +767,19 @@ fun TrackRow(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(MusicRowShape)
             .background(if (isCurrent) scheme.primaryContainer else scheme.surface)
-            .clickable(onClick = onClick)
+            .border(1.dp, if (isCurrent) colors.selectedBorder else colors.cardBorder, MusicRowShape)
+            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(albumId = track.albumId, size = 44.dp, corner = 10.dp)
+        AlbumArt(albumId = track.albumId, size = 46.dp, corner = 12.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -551,18 +801,18 @@ fun TrackRow(
         }
         Spacer(Modifier.width(8.dp))
         if (isCurrent) {
-            MusicIcon(
-                glyph = if (isPlaying) MusicGlyph.Pause else MusicGlyph.Play,
-                modifier = Modifier.size(18.dp),
+            EqualizerBars(
+                playing = isPlaying,
+                modifier = Modifier.size(width = 16.dp, height = 14.dp),
                 tint = scheme.primary,
             )
-        } else {
-            Text(
-                text = TimeFormat.duration(track.durationMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.width(10.dp))
         }
+        Text(
+            text = TimeFormat.duration(track.durationMs),
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TabularNumbers),
+            color = scheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -576,47 +826,56 @@ private fun AlbumsTab(albums: List<Album>, query: String, onOpenAlbum: (Long) ->
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = ListBottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(filtered, key = { it.id }) { album ->
-            AlbumCard(album = album, onClick = { onOpenAlbum(album.id) })
+        gridItemsIndexed(filtered, key = { _, album -> album.id }) { index, album ->
+            AlbumCard(
+                album = album,
+                onClick = { onOpenAlbum(album.id) },
+                modifier = Modifier.animateItem().staggeredAppear(index = index, key = album.id, maxAnimated = 8),
+            )
         }
     }
 }
 
 @Composable
-private fun AlbumCard(album: Album, onClick: () -> Unit) {
+private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(MusicCardShape)
             .background(scheme.surface)
-            .clickable(onClick = onClick)
+            .border(1.dp, colors.cardBorder, MusicCardShape)
+            .pressClickable(haptics = haptics, pressedScale = 0.97f, onClick = onClick)
             .padding(10.dp),
     ) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            AlbumArt(albumId = album.albumId, size = maxWidth, corner = 16.dp)
+            AlbumArt(albumId = album.albumId, size = maxWidth, corner = 18.dp)
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
             text = album.name,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleSmall,
             color = scheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             text = "${album.artist} · ${album.trackCount} 首",
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -627,33 +886,28 @@ private fun ArtistsTab(artists: List<Artist>, query: String, onOpenArtist: (Stri
         NoResult()
         return
     }
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = ListBottomPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(filtered, key = { it.name }) { artist ->
-            val scheme = MaterialTheme.colorScheme
+        itemsIndexed(filtered, key = { _, artist -> artist.name }) { index, artist ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .animateItem()
+                    .staggeredAppear(index = index, key = artist.name)
+                    .clip(MusicRowShape)
                     .background(scheme.surface)
-                    .clickable { onOpenArtist(artist.name) }
+                    .border(1.dp, colors.cardBorder, MusicRowShape)
+                    .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = { onOpenArtist(artist.name) })
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier.size(48.dp).clip(CircleShape).background(scheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = artist.name.take(1).uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = scheme.onPrimaryContainer,
-                    )
-                }
+                ArtistAvatar(name = artist.name, size = 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -679,33 +933,64 @@ private fun ArtistsTab(artists: List<Artist>, query: String, onOpenArtist: (Stri
 }
 
 @Composable
+private fun ArtistAvatar(name: String, size: Dp) {
+    val tones = MusicDesign.colors.placeholderTones
+    val seed = name.hashCode().toLong()
+    val tone = tones[ArtworkTones.index(seed, tones.size)]
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        ArtworkPlaceholder(
+            seed = seed,
+            modifier = Modifier.matchParentSize(),
+            iconFraction = 0f,
+        )
+        Text(
+            text = name.take(1).uppercase(),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = tone.accent,
+        )
+    }
+}
+
+@Composable
 private fun FoldersTab(folders: List<Folder>, query: String, onOpenFolder: (String) -> Unit) {
     val filtered = remember(folders, query) { LibrarySearch.filterFolders(folders, query) }
     if (filtered.isEmpty() && query.isNotBlank()) {
         NoResult()
         return
     }
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = ListBottomPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(filtered, key = { it.path }) { folder ->
-            val scheme = MaterialTheme.colorScheme
+        itemsIndexed(filtered, key = { _, folder -> folder.path }) { index, folder ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .animateItem()
+                    .staggeredAppear(index = index, key = folder.path)
+                    .clip(MusicRowShape)
                     .background(scheme.surface)
-                    .clickable { onOpenFolder(folder.path) }
+                    .border(1.dp, colors.cardBorder, MusicRowShape)
+                    .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = { onOpenFolder(folder.path) })
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(scheme.primaryContainer),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(scheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MusicIcon(MusicGlyph.Folder, Modifier.size(22.dp), tint = scheme.primary)
+                    MusicIcon(MusicGlyph.Folder, Modifier.size(24.dp), tint = scheme.primary)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -733,22 +1018,24 @@ private fun FoldersTab(folders: List<Folder>, query: String, onOpenFolder: (Stri
 
 @Composable
 private fun DetailTopBar(title: String, onBack: () -> Unit) {
-    Row(
+    Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        contentAlignment = Alignment.Center,
     ) {
         RoundIconButton(
             glyph = MusicGlyph.Back,
             contentDescription = stringResource(R.string.action_back),
             onClick = onBack,
             background = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.align(Alignment.CenterStart),
         )
-        Spacer(Modifier.width(12.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 56.dp),
         )
     }
 }
@@ -767,20 +1054,20 @@ fun AlbumDetail(
         val currentId = playback.currentTrack?.id
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = ListBottomPadding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "album-header") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    AlbumArt(albumId = album.albumId, size = 200.dp, corner = 24.dp)
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(6.dp))
+                    AlbumArt(albumId = album.albumId, size = 208.dp, corner = 30.dp, shimmer = true)
+                    Spacer(Modifier.height(18.dp))
                     Text(
                         text = album.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = scheme.onBackground,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -789,7 +1076,7 @@ fun AlbumDetail(
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = album.artist,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -810,6 +1097,7 @@ fun AlbumDetail(
                     isCurrent = track.id == currentId,
                     isPlaying = playback.isPlaying && track.id == currentId,
                     onClick = { onPlayTrack(index) },
+                    modifier = Modifier.animateItem().staggeredAppear(index = index, key = track.id),
                 )
             }
         }
@@ -825,35 +1113,34 @@ fun ArtistDetail(
     onPlayTrack: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         DetailTopBar(title = stringResource(R.string.detail_artist), onBack = onBack)
         val currentId = playback.currentTrack?.id
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = ListBottomPadding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "artist-header") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Spacer(Modifier.height(6.dp))
                     Box(
-                        modifier = Modifier.size(96.dp).clip(CircleShape).background(scheme.primaryContainer),
+                        modifier = Modifier
+                            .size(104.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, colors.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = artist.name.take(1).uppercase(),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = scheme.onPrimaryContainer,
-                        )
+                        ArtistAvatar(name = artist.name, size = 104.dp)
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text(
                         text = artist.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = scheme.onBackground,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -875,6 +1162,7 @@ fun ArtistDetail(
                     isCurrent = track.id == currentId,
                     isPlaying = playback.isPlaying && track.id == currentId,
                     onClick = { onPlayTrack(index) },
+                    modifier = Modifier.animateItem().staggeredAppear(index = index, key = track.id),
                 )
             }
         }
@@ -895,25 +1183,29 @@ fun FolderDetail(
         val currentId = playback.currentTrack?.id
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = ListBottomPadding),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = ListBottomPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(key = "folder-header") {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Spacer(Modifier.height(6.dp))
                     Box(
-                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)).background(scheme.primaryContainer),
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(scheme.primaryContainer)
+                            .border(1.dp, MusicDesign.colors.cardBorder, RoundedCornerShape(28.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        MusicIcon(MusicGlyph.Folder, Modifier.size(40.dp), tint = scheme.primary)
+                        MusicIcon(MusicGlyph.Folder, Modifier.size(42.dp), tint = scheme.primary)
                     }
                     Spacer(Modifier.height(14.dp))
                     Text(
                         text = folder.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = scheme.onBackground,
                         textAlign = TextAlign.Center,
                         maxLines = 2,
@@ -945,12 +1237,14 @@ fun FolderDetail(
                     isCurrent = track.id == currentId,
                     isPlaying = playback.isPlaying && track.id == currentId,
                     onClick = { onPlayTrack(index) },
+                    modifier = Modifier.animateItem().staggeredAppear(index = index, key = track.id),
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SortDialog(
     sortKey: TrackSortKey,
@@ -960,68 +1254,139 @@ fun SortDialog(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         containerColor = scheme.surface,
-        shape = MusicLargeShape,
-        title = {
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 18.dp),
+        ) {
             Text(
                 text = stringResource(R.string.sort_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
                 color = scheme.onSurface,
             )
-        },
-        text = {
-            Column {
-                TrackSortKey.entries.forEach { key ->
-                    SortOptionRow(
-                        label = stringResource(sortLabelRes(key)),
-                        selected = key == sortKey,
-                        onClick = { onSelectKey(key) },
-                    )
-                }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = scheme.outlineVariant)
+            Spacer(Modifier.height(8.dp))
+            TrackSortKey.entries.forEach { key ->
                 SortOptionRow(
-                    label = stringResource(R.string.sort_asc),
-                    selected = ascending,
-                    onClick = { onSelectOrder(true) },
-                )
-                SortOptionRow(
-                    label = stringResource(R.string.sort_desc),
-                    selected = !ascending,
-                    onClick = { onSelectOrder(false) },
+                    label = stringResource(sortLabelRes(key)),
+                    selected = key == sortKey,
+                    onClick = { onSelectKey(key) },
                 )
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_ok), color = scheme.primary)
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = scheme.outlineVariant)
+            Spacer(Modifier.height(14.dp))
+            AscDescToggle(ascending = ascending, onSelect = onSelectOrder)
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PillButton(text = stringResource(R.string.action_ok), onClick = onDismiss)
             }
-        },
+        }
+    }
+}
+
+@Composable
+fun SheetDragHandle() {
+    Box(
+        modifier = Modifier
+            .padding(top = 10.dp, bottom = 8.dp)
+            .size(width = 36.dp, height = 4.dp)
+            .clip(MusicPillShape)
+            .background(MaterialTheme.colorScheme.outline),
     )
 }
 
 @Composable
 private fun SortOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val haptics = rememberMusicHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(MusicSmallShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .background(if (selected) scheme.primaryContainer else Color.Transparent)
+            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = if (selected) scheme.primary else scheme.onSurface,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
-        if (selected) {
+        AnimatedVisibility(
+            visible = selected,
+            enter = scaleIn(tween(180, easing = FastOutSlowInEasing)) + fadeIn(tween(160)),
+            exit = scaleOut(tween(120)) + fadeOut(tween(120)),
+        ) {
             MusicIcon(MusicGlyph.Check, Modifier.size(18.dp), tint = scheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun AscDescToggle(ascending: Boolean, onSelect: (Boolean) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MusicPillShape)
+            .background(colors.tabTrack)
+            .padding(4.dp),
+    ) {
+        val segment = maxWidth / 2
+        val indicatorOffset by animateDpAsState(
+            targetValue = if (ascending) 0.dp else segment,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+            label = "orderIndicator",
+        )
+        Box(Modifier.matchParentSize()) {
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(segment)
+                    .fillMaxHeight()
+                    .clip(MusicPillShape)
+                    .background(scheme.surface),
+            )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            listOf(true to R.string.sort_asc, false to R.string.sort_desc).forEach { (value, labelRes) ->
+                val active = ascending == value
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(MusicPillShape)
+                        .pressClickable(
+                            haptics = haptics,
+                            pressedScale = 0.95f,
+                            role = Role.Tab,
+                            onClick = { onSelect(value) },
+                        )
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (active) scheme.primary else scheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
