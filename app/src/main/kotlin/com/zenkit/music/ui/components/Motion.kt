@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -177,29 +178,37 @@ fun EqualizerBars(
         animationSpec = tween(durationMillis = 220),
         label = "equalizerAmplitude",
     )
-    val transition = rememberInfiniteTransition(label = "equalizer")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(820, easing = LinearEasing), RepeatMode.Restart),
-        label = "equalizerPhase",
-    )
-    Canvas(modifier = modifier) {
-        val idle = floatArrayOf(0.46f, 0.78f, 0.58f)
-        val gap = size.width * 0.14f
-        val barWidth = (size.width - gap * 2f) / 3f
-        val radius = CornerRadius(barWidth / 2f)
-        for (index in 0 until 3) {
-            val wave = 0.24f + 0.76f * abs(sin((phase + index * 0.29f) * PI.toFloat() * 2f))
-            val level = idle[index] + (wave - idle[index]) * amplitude
-            val barHeight = size.height * level
-            drawRoundRect(
-                color = tint,
-                topLeft = Offset(index * (barWidth + gap), size.height - barHeight),
-                size = Size(barWidth, barHeight),
-                cornerRadius = radius,
-            )
-        }
+    // The endless phase transition only exists while the bars are audible. A paused row keeps
+    // the bars in their idle pose, so the window stops requesting frames and stays cheap.
+    if (amplitude > 0f) {
+        val transition = rememberInfiniteTransition(label = "equalizer")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(820, easing = LinearEasing), RepeatMode.Restart),
+            label = "equalizerPhase",
+        )
+        Canvas(modifier = modifier) { drawEqualizerBars(phase, amplitude, tint) }
+    } else {
+        Canvas(modifier = modifier) { drawEqualizerBars(0f, 0f, tint) }
+    }
+}
+
+private fun DrawScope.drawEqualizerBars(phase: Float, amplitude: Float, tint: Color) {
+    val idle = floatArrayOf(0.46f, 0.78f, 0.58f)
+    val gap = size.width * 0.14f
+    val barWidth = (size.width - gap * 2f) / 3f
+    val radius = CornerRadius(barWidth / 2f)
+    for (index in 0 until 3) {
+        val wave = 0.24f + 0.76f * abs(sin((phase + index * 0.29f) * PI.toFloat() * 2f))
+        val level = idle[index] + (wave - idle[index]) * amplitude
+        val barHeight = size.height * level
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(index * (barWidth + gap), size.height - barHeight),
+            size = Size(barWidth, barHeight),
+            cornerRadius = radius,
+        )
     }
 }
 
