@@ -107,6 +107,53 @@ class EqualizerTest {
     }
 
     @Test
+    fun formatFrequencyRoundsTenthsInsteadOfEmittingDotTen() {
+        assertEquals("3 kHz", EqualizerCurves.formatFrequency(2_950f))
+        assertEquals("4 kHz", EqualizerCurves.formatFrequency(3_950f))
+        assertEquals("1 kHz", EqualizerCurves.formatFrequency(1_000f))
+        assertEquals("2.5 kHz", EqualizerCurves.formatFrequency(2_500f))
+        assertEquals("10.1 kHz", EqualizerCurves.formatFrequency(10_050f))
+        assertEquals("999 Hz", EqualizerCurves.formatFrequency(999f))
+        assertFalse(EqualizerCurves.formatFrequency(2_950f).contains(".10"))
+    }
+
+    @Test
+    fun codecRoundTripsCustomCurveAndClampsStoredBands() {
+        val custom = Equalizer.setBand(EqualizerSettings(enabled = true), 0, 7)
+        assertEquals(custom, EqualizerCodec.decode(EqualizerCodec.encode(custom)))
+
+        val clamped = assertNotNull(EqualizerCodec.decode("1;enabled=1;preset=CUSTOM;bands=99,0,0,0,-99"))
+        assertEquals(EqualizerPreset.CUSTOM, clamped.preset)
+        assertEquals(listOf(12, 0, 0, 0, -12), clamped.bandLevelsDb)
+    }
+
+    @Test
+    fun codecFallsBackToFlatWhenCustomBandsAreDamaged() {
+        val decoded = assertNotNull(EqualizerCodec.decode("1;enabled=1;preset=CUSTOM;bands=oops"))
+        assertEquals(EqualizerPreset.FLAT, decoded.preset)
+        assertEquals(EqualizerCurves.FLAT_LEVELS, decoded.bandLevelsDb)
+        assertTrue(decoded.enabled)
+
+        val shortBands = assertNotNull(EqualizerCodec.decode("1;enabled=0;preset=CUSTOM;bands=1,2"))
+        assertEquals(EqualizerPreset.FLAT, shortBands.preset)
+        assertEquals(EqualizerCurves.FLAT_LEVELS, shortBands.bandLevelsDb)
+
+        val unknownPreset = assertNotNull(EqualizerCodec.decode("1;enabled=1;preset=METAL"))
+        assertEquals(EqualizerPreset.FLAT, unknownPreset.preset)
+        assertEquals(EqualizerCurves.FLAT_LEVELS, unknownPreset.bandLevelsDb)
+    }
+
+    @Test
+    fun dbAtRejectsMismatchedOrEmptyCurves() {
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            EqualizerCurves.dbAt(emptyList(), emptyList(), 100f)
+        }
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            EqualizerCurves.dbAt(listOf(100f, 200f), listOf(0), 150f)
+        }
+    }
+
+    @Test
     fun codecRoundTrip() {
         val settings = Equalizer.setEnabled(
             Equalizer.setBand(Equalizer.selectPreset(EqualizerSettings(), EqualizerPreset.ROCK), 2, -7),

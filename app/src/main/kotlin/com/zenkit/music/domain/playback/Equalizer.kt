@@ -74,9 +74,10 @@ object EqualizerCurves {
     /** Compact frequency label such as "60 Hz", "910 Hz", "3.6 kHz" or "14 kHz". */
     fun formatFrequency(hz: Float): String {
         if (hz < 1_000f) return "${hz.roundToInt()} Hz"
-        val khz = hz / 1_000f
-        val whole = khz.toInt()
-        val decimal = ((khz - whole) * 10f).roundToInt()
+        // Round to tenths first so 2.95 kHz becomes "3 kHz" instead of the invalid "2.10 kHz".
+        val tenths = (hz / 100f).roundToInt()
+        val whole = tenths / 10
+        val decimal = tenths % 10
         return if (decimal == 0) "$whole kHz" else "$whole.$decimal kHz"
     }
 }
@@ -122,10 +123,17 @@ object EqualizerCodec {
         val preset = fields["preset"]?.let { name ->
             EqualizerPreset.entries.firstOrNull { it.name == name }
         } ?: EqualizerPreset.FLAT
-        val bands = fields["bands"]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
+        val storedBands = fields["bands"]?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
             ?.takeIf { it.size == EqualizerCurves.frequenciesHz.size }
             ?.map { EqualizerCurves.clampDb(it) }
-            ?: EqualizerCurves.levelsFor(preset)
-        return EqualizerSettings(enabled = enabled, preset = preset, bandLevelsDb = bands)
+        // CUSTOM has no curve of its own, so a damaged band list falls back to FLAT instead of
+        // showing an editable "custom" preset whose bands are silently flat.
+        val effectivePreset = if (storedBands == null && preset == EqualizerPreset.CUSTOM) {
+            EqualizerPreset.FLAT
+        } else {
+            preset
+        }
+        val bands = storedBands ?: EqualizerCurves.levelsFor(effectivePreset)
+        return EqualizerSettings(enabled = enabled, preset = effectivePreset, bandLevelsDb = bands)
     }
 }
