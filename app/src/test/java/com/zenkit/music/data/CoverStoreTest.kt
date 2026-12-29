@@ -22,4 +22,17 @@ class CoverStoreTest {
         assertEquals(2, CoverStore.sampleSizeFor(800, 1600, 640))
         assertEquals(4, CoverStore.sampleSizeFor(1200, 2560, 640))
     }
+
+    @Test
+    fun samplesAtExactHalfBoundaryOnly() {
+        assertEquals(1, CoverStore.sampleSizeFor(1279, 1279, 640))
+        assertEquals(2, CoverStore.sampleSizeFor(1280, 1280, 640))
+    }
+
+    @Test
+    fun degenerateDimensionsNeverSubsample() {
+        assertEquals(1, CoverStore.sampleSizeFor(0, 0, 640))
+        assertEquals(1, CoverStore.sampleSizeFor(0, 500, 640))
+        assertEquals(1, CoverStore.sampleSizeFor(-100, -100, 640))
+    }
 }

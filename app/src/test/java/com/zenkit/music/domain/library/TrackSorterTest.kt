@@ -95,4 +95,19 @@ class TrackSorterTest {
         val shanghai = track(2, "上海")
         assertEquals(listOf("北京", "上海"), TrackSorter.sort(listOf(shanghai, beijing), TrackSortKey.TITLE, true).map { it.title })
     }
+
+    @Test
+    fun sortHandlesEmptyAndSingleElementLists() {
+        TrackSortKey.entries.forEach { key ->
+            assertEquals(emptyList(), TrackSorter.sort(emptyList(), key, true))
+            assertEquals(emptyList(), TrackSorter.sort(emptyList(), key, false))
+            assertEquals(listOf(7L), TrackSorter.sort(listOf(track(7, "独一首")), key, false).map { it.id })
+        }
+    }
+
+    @Test
+    fun sortByDurationUsesLongerValueForTies() {
+        assertEquals(listOf(1L, 3L, 2L), TrackSorter.sort(all, TrackSortKey.DURATION, false).map { it.id })
+        assertEquals(listOf(2L, 3L, 1L), TrackSorter.sort(all, TrackSortKey.DURATION, true).map { it.id })
+    }
 }

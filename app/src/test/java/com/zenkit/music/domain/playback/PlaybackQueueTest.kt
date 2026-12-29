@@ -246,4 +246,80 @@ class PlaybackQueueTest {
         assertTrue(empty.isEmpty)
         assertEquals(0, empty.cursor)
     }
+
+    @Test
+    fun previousOnSingleItemRepeatAllStaysAtZero() {
+        val state = create(size = 1, repeat = RepeatMode.ALL)
+        val transition = PlaybackQueue.previous(state)
+        assertEquals(0, transition.state.cursor)
+        assertEquals(0, transition.targetIndex)
+        assertFalse(transition.restart)
+        assertFalse(transition.ended)
+    }
+
+    @Test
+    fun previousAtStartWithRepeatOneWrapsToLast() {
+        val state = create(size = 3, repeat = RepeatMode.ONE)
+        val transition = PlaybackQueue.previous(state)
+        assertEquals(2, transition.state.cursor)
+        assertEquals(2, transition.targetIndex)
+        assertFalse(transition.restart)
+    }
+
+    @Test
+    fun nextManualAtEndWithRepeatOneWrapsToStart() {
+        val state = create(size = 3, start = 2, repeat = RepeatMode.ONE)
+        val transition = PlaybackQueue.next(state, auto = false)
+        assertEquals(0, transition.state.cursor)
+        assertEquals(0, transition.targetIndex)
+        assertFalse(transition.restart)
+        assertFalse(transition.ended)
+    }
+
+    @Test
+    fun toggleShuffleOnEmptyStateOnlyFlipsFlag() {
+        val empty = PlaybackQueue.empty(repeatMode = RepeatMode.OFF, shuffle = false)
+        val shuffled = PlaybackQueue.toggleShuffle(empty)
+        assertTrue(shuffled.shuffle)
+        assertTrue(shuffled.isEmpty)
+        assertEquals(RepeatMode.OFF, shuffled.repeatMode)
+        val restored = PlaybackQueue.toggleShuffle(shuffled)
+        assertFalse(restored.shuffle)
+        assertTrue(restored.isEmpty)
+    }
+
+    @Test
+    fun createShuffleWithSingleTrackKeepsOrder() {
+        val state = create(size = 1, start = 0, shuffle = true)
+        assertEquals(listOf(0), state.order)
+        assertEquals(0, state.cursor)
+        assertEquals(0, state.currentIndex)
+    }
+
+    @Test
+    fun jumpToNegativeAndOverflowClampToEnds() {
+        val state = create(size = 3, start = 2)
+        val first = PlaybackQueue.jumpTo(state, -5)
+        assertEquals(0, first.state.cursor)
+        assertEquals(0, first.targetIndex)
+        assertTrue(first.restart)
+        val last = PlaybackQueue.jumpTo(state, 99)
+        assertEquals(2, last.state.cursor)
+        assertEquals(2, last.targetIndex)
+    }
+
+    @Test
+    fun sanitizeRejectsOutOfRangeAndDuplicateEntries() {
+        val outOfRange = PlaybackQueue.sanitize(3, listOf(0, 1, 5), 0, RepeatMode.ALL, shuffle = false)
+        assertEquals(listOf(0, 1, 2), outOfRange.order)
+        val duplicate = PlaybackQueue.sanitize(2, listOf(0, 0), 1, RepeatMode.OFF, shuffle = true)
+        assertEquals(listOf(0, 1), duplicate.order)
+        assertEquals(1, duplicate.cursor)
+    }
+
+    @Test
+    fun upcomingPositionsSingleEntryRepeatOffExcludesCurrent() {
+        val state = create(size = 1, start = 0, repeat = RepeatMode.OFF)
+        assertEquals(emptyList(), PlaybackQueue.upcomingPositions(state))
+    }
 }

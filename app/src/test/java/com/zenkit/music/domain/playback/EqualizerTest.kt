@@ -173,4 +173,33 @@ class EqualizerTest {
         assertEquals(EqualizerCurves.levelsFor(EqualizerPreset.JAZZ), decoded.bandLevelsDb)
         assertTrue(decoded.enabled)
     }
+
+    @Test
+    fun singlePointCurveReturnsLevelAtEveryFrequency() {
+        val freqs = listOf(1000f)
+        val levels = listOf(6)
+        assertEquals(6f, EqualizerCurves.dbAt(freqs, levels, 20f))
+        assertEquals(6f, EqualizerCurves.dbAt(freqs, levels, 1000f))
+        assertEquals(6f, EqualizerCurves.dbAt(freqs, levels, 20_000f))
+        assertEquals(6f, EqualizerCurves.dbAt(freqs, levels, 0f))
+    }
+
+    @Test
+    fun setBandIgnoresOutOfRangeIndexAndClampsGain() {
+        val settings = EqualizerSettings()
+        assertEquals(settings, Equalizer.setBand(settings, -1, 5))
+        assertEquals(settings, Equalizer.setBand(settings, 5, 5))
+        val loud = Equalizer.setBand(settings, 0, 99)
+        assertEquals(EqualizerCurves.MAX_DB, loud.bandLevelsDb[0])
+        assertEquals(EqualizerPreset.CUSTOM, loud.preset)
+        val quiet = Equalizer.setBand(settings, 4, -99)
+        assertEquals(EqualizerCurves.MIN_DB, quiet.bandLevelsDb[4])
+        assertEquals(listOf(0, 0, 0, 0, 0), settings.bandLevelsDb)
+    }
+
+    @Test
+    fun selectingCustomPresetKeepsExistingCurve() {
+        val rock = Equalizer.selectPreset(EqualizerSettings(), EqualizerPreset.ROCK)
+        assertEquals(rock, Equalizer.selectPreset(rock, EqualizerPreset.CUSTOM))
+    }
 }

@@ -98,4 +98,26 @@ class LibrarySearchTest {
         assertTrue(LibrarySearch.filterArtists(snapshot.artists, "zzzz").isEmpty())
         assertTrue(LibrarySearch.filterFolders(snapshot.folders, "zzzz").isEmpty())
     }
+
+    @Test
+    fun blankQueryReturnsAllCollectionsUnchanged() {
+        assertEquals(tracks, LibrarySearch.filterTracks(tracks, ""))
+        assertEquals(tracks, LibrarySearch.filterTracks(tracks, "  \u3000\t "))
+        assertEquals(snapshot.albums, LibrarySearch.filterAlbums(snapshot.albums, " "))
+        assertEquals(snapshot.artists, LibrarySearch.filterArtists(snapshot.artists, ""))
+        assertEquals(snapshot.folders, LibrarySearch.filterFolders(snapshot.folders, ""))
+    }
+
+    @Test
+    fun fullWidthSpaceSeparatesKeywords() {
+        assertEquals(listOf(1L), LibrarySearch.filterTracks(tracks, "周杰伦　晴天").map { it.id })
+        assertEquals(emptyList(), LibrarySearch.filterTracks(tracks, "周杰伦　adele").map { it.id })
+    }
+
+    @Test
+    fun emptyCollectionsStayEmpty() {
+        assertTrue(LibrarySearch.filterTracks(emptyList(), "hello").isEmpty())
+        assertTrue(LibrarySearch.filterTracks(emptyList(), "").isEmpty())
+        assertTrue(LibrarySearch.filterAlbums(emptyList(), "hello").isEmpty())
+    }
 }

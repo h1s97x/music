@@ -105,4 +105,19 @@ class PlaybackUiStateTest {
         // order after cursor 0: positions 1 -> track 0, position 2 -> track 1
         assertEquals(listOf(10L, 11L), state.upcomingTracks().map { it.id })
     }
+
+    @Test
+    fun upcomingTracksSkipsOutOfRangeTrackIndex() {
+        val tracks = listOf(track(10))
+        val state = PlaybackUiState(tracks = tracks, order = listOf(0, 5), cursor = 0, repeatMode = RepeatMode.OFF)
+        assertEquals(emptyList(), state.upcomingTracks())
+    }
+
+    @Test
+    fun durationOrTrackIgnoresNegativePlayerDuration() {
+        val tracks = listOf(track(1, durationMs = 180_000L))
+        val state = PlaybackUiState(tracks = tracks, order = listOf(0), cursor = 0, durationMs = -5L)
+        assertEquals(180_000L, state.durationOrTrack)
+        assertEquals(0L, PlaybackUiState(durationMs = -5L).durationOrTrack)
+    }
 }

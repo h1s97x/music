@@ -194,4 +194,36 @@ class PlaybackStateCodecTest {
         assertNull(PlaybackStateCodec.decode("${PlaybackStateCodec.VERSION}\nhello\tworld"))
         assertNull(PlaybackStateCodec.decode("${PlaybackStateCodec.VERSION}\nqueue\t1\t0\t0\tALL\t0\t0\ntrack\t1"))
     }
+
+    @Test
+    fun unescapeKeepsTrailingBackslashAndUnknownEscapes() {
+        assertEquals("abc\\", PlaybackStateCodec.unescape("abc\\"))
+        assertEquals("a\\qb", PlaybackStateCodec.unescape("a\\qb"))
+        assertEquals("plain", PlaybackStateCodec.unescape("plain"))
+    }
+
+    @Test
+    fun escapeAndUnescapeRoundTripAllSpecialCharacters() {
+        val raw = "a\\b\tc\nd\re|f 晴天"
+        val escaped = PlaybackStateCodec.escape(raw)
+        assertEquals("a\\\\b\\tc\\nd\\re|f 晴天", escaped)
+        assertEquals(raw, PlaybackStateCodec.unescape(escaped))
+    }
+
+    @Test
+    fun decodeRepairsEmptyOrderAndClampsNegativeCursor() {
+        val snapshot = PlaybackSnapshot(
+            tracks = listOf(track(1), track(2)),
+            order = emptyList(),
+            cursor = 5,
+        )
+        val repaired = assertNotNull(PlaybackStateCodec.decode(PlaybackStateCodec.encode(snapshot)))
+        assertEquals(listOf(0, 1), repaired.order)
+        assertEquals(1, repaired.cursor)
+
+        val negative = snapshot.copy(order = listOf(1, 0), cursor = -3)
+        val clamped = assertNotNull(PlaybackStateCodec.decode(PlaybackStateCodec.encode(negative)))
+        assertEquals(listOf(1, 0), clamped.order)
+        assertEquals(0, clamped.cursor)
+    }
 }
