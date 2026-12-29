@@ -5,6 +5,7 @@ import android.content.Context
 import com.zenkit.music.data.CoverStore
 import com.zenkit.music.data.EqualizerPreferences
 import com.zenkit.music.data.KeyValueStore
+import com.zenkit.music.data.LibraryPreferences
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MediaStoreAudioSource
 import com.zenkit.music.data.MusicRepository
@@ -19,6 +20,7 @@ class AppContainer(context: Context) {
     val keyValueStore: KeyValueStore = SharedPreferencesStore(prefs)
     val playbackPreferences = PlaybackPreferences(keyValueStore)
     val equalizerPreferences = EqualizerPreferences(keyValueStore)
+    val libraryPreferences = LibraryPreferences(keyValueStore)
     val playlistPreferences = PlaylistPreferences(keyValueStore)
     val lyricsStore = LyricsStore(keyValueStore)
     val coverStore = CoverStore(context)

@@ -17,11 +17,13 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.zenkit.music.MusicApplication
 import com.zenkit.music.data.CoverStore
+import com.zenkit.music.data.LibraryPreferences
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MusicRepository
 import com.zenkit.music.data.PlaylistPreferences
 import com.zenkit.music.domain.format.AudioPermissionRules
 import com.zenkit.music.domain.library.LibrarySnapshot
+import com.zenkit.music.domain.library.SortPreference
 import com.zenkit.music.domain.library.TrackSortKey
 import com.zenkit.music.domain.lyrics.LrcParser
 import com.zenkit.music.domain.lyrics.Lyrics
@@ -98,9 +100,12 @@ class MusicViewModel(
     private val playlistPreferences: PlaylistPreferences,
     private val lyricsStore: LyricsStore,
     private val coverStore: CoverStore,
+    private val libraryPreferences: LibraryPreferences,
 ) : ViewModel() {
 
-    private val _ui = MutableStateFlow(LibraryUiState())
+    private val _ui = MutableStateFlow(
+        libraryPreferences.load().let { LibraryUiState(sortKey = it.key, sortAscending = it.ascending) },
+    )
     val ui: StateFlow<LibraryUiState> = _ui.asStateFlow()
     val library: StateFlow<LibrarySnapshot> = repository.library
     val playback: StateFlow<PlaybackUiState> = hub.state
@@ -207,8 +212,17 @@ class MusicViewModel(
 
     fun showSortDialog() = _ui.update { it.copy(showSortDialog = true) }
     fun hideSortDialog() = _ui.update { it.copy(showSortDialog = false) }
-    fun setSortKey(key: TrackSortKey) = _ui.update { it.copy(sortKey = key) }
-    fun toggleSortOrder() = _ui.update { it.copy(sortAscending = !it.sortAscending) }
+    fun setSortKey(key: TrackSortKey) = updateSort { it.copy(sortKey = key) }
+    fun toggleSortOrder() = updateSort { it.copy(sortAscending = !it.sortAscending) }
+
+    /** Applies and persists the sort choice only when it actually changed. */
+    private fun updateSort(transform: (LibraryUiState) -> LibraryUiState) {
+        val current = _ui.value
+        val next = transform(current)
+        if (next == current) return
+        _ui.value = next
+        libraryPreferences.save(SortPreference(key = next.sortKey, ascending = next.sortAscending))
+    }
 
     fun openAlbum(id: Long) = _ui.update {
         it.copy(openAlbumId = id, openArtistName = null, openFolderPath = null, openPlaylistId = null)
@@ -473,6 +487,7 @@ class MusicViewModel(
                     playlistPreferences = app.container.playlistPreferences,
                     lyricsStore = app.container.lyricsStore,
                     coverStore = app.container.coverStore,
+                    libraryPreferences = app.container.libraryPreferences,
                 )
             }
         }
