@@ -17,6 +17,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.zenkit.music.MusicApplication
 import com.zenkit.music.data.MusicRepository
+import com.zenkit.music.data.PlaylistPreferences
 import com.zenkit.music.domain.format.AudioPermissionRules
 import com.zenkit.music.domain.library.LibrarySnapshot
 import com.zenkit.music.domain.library.TrackSortKey
@@ -25,6 +26,8 @@ import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimerMode
+import com.zenkit.music.domain.playlist.Playlist
+import com.zenkit.music.domain.playlist.PlaylistOps
 import com.zenkit.music.playback.MediaItemMapper
 import com.zenkit.music.playback.PlaybackCommand
 import com.zenkit.music.playback.PlaybackConnection
@@ -37,9 +40,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.UUID
 import kotlin.coroutines.resume
 
-enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS }
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS }
 
 data class LibraryUiState(
     val permissionGranted: Boolean = false,
@@ -54,10 +58,12 @@ data class LibraryUiState(
     val openAlbumId: Long? = null,
     val openArtistName: String? = null,
     val openFolderPath: String? = null,
+    val openPlaylistId: String? = null,
     val playerOpen: Boolean = false,
     val queueOpen: Boolean = false,
 ) {
-    val hasDetail: Boolean get() = openAlbumId != null || openArtistName != null || openFolderPath != null
+    val hasDetail: Boolean
+        get() = openAlbumId != null || openArtistName != null || openFolderPath != null || openPlaylistId != null
 }
 
 class MusicViewModel(
@@ -65,12 +71,16 @@ class MusicViewModel(
     private val repository: MusicRepository,
     private val hub: PlaybackHub,
     private val connection: PlaybackConnection,
+    private val playlistPreferences: PlaylistPreferences,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(LibraryUiState())
     val ui: StateFlow<LibraryUiState> = _ui.asStateFlow()
     val library: StateFlow<LibrarySnapshot> = repository.library
     val playback: StateFlow<PlaybackUiState> = hub.state
+
+    private val _playlists = MutableStateFlow(playlistPreferences.load())
+    val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
 
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
@@ -152,10 +162,53 @@ class MusicViewModel(
     fun setSortKey(key: TrackSortKey) = _ui.update { it.copy(sortKey = key) }
     fun toggleSortOrder() = _ui.update { it.copy(sortAscending = !it.sortAscending) }
 
-    fun openAlbum(id: Long) = _ui.update { it.copy(openAlbumId = id, openArtistName = null, openFolderPath = null) }
-    fun openArtist(name: String) = _ui.update { it.copy(openAlbumId = null, openArtistName = name, openFolderPath = null) }
-    fun openFolder(path: String) = _ui.update { it.copy(openAlbumId = null, openArtistName = null, openFolderPath = path) }
-    fun closeDetail() = _ui.update { it.copy(openAlbumId = null, openArtistName = null, openFolderPath = null) }
+    fun openAlbum(id: Long) = _ui.update {
+        it.copy(openAlbumId = id, openArtistName = null, openFolderPath = null, openPlaylistId = null)
+    }
+    fun openArtist(name: String) = _ui.update {
+        it.copy(openAlbumId = null, openArtistName = name, openFolderPath = null, openPlaylistId = null)
+    }
+    fun openFolder(path: String) = _ui.update {
+        it.copy(openAlbumId = null, openArtistName = null, openFolderPath = path, openPlaylistId = null)
+    }
+    fun openPlaylist(id: String) = _ui.update {
+        it.copy(openAlbumId = null, openArtistName = null, openFolderPath = null, openPlaylistId = id)
+    }
+    fun closeDetail() = _ui.update {
+        it.copy(openAlbumId = null, openArtistName = null, openFolderPath = null, openPlaylistId = null)
+    }
+
+    // ---- Playlists ----
+
+    fun createPlaylist(name: String, trackIds: List<Long> = emptyList()) {
+        updatePlaylists { PlaylistOps.create(it, UUID.randomUUID().toString(), name, trackIds) }
+    }
+
+    fun renamePlaylist(id: String, name: String) {
+        updatePlaylists { PlaylistOps.rename(it, id, name) }
+    }
+
+    fun deletePlaylist(id: String) {
+        updatePlaylists { PlaylistOps.delete(it, id) }
+        _ui.update { if (it.openPlaylistId == id) it.copy(openPlaylistId = null) else it }
+    }
+
+    fun addTracksToPlaylist(id: String, trackIds: List<Long>) {
+        updatePlaylists { PlaylistOps.addTracks(it, id, trackIds) }
+    }
+
+    fun removeTrackFromPlaylist(id: String, trackId: Long) {
+        updatePlaylists { PlaylistOps.removeTrack(it, id, trackId) }
+    }
+
+    private fun updatePlaylists(transform: (List<Playlist>) -> List<Playlist>) {
+        val current = _playlists.value
+        val next = transform(current)
+        if (next != current) {
+            _playlists.value = next
+            playlistPreferences.save(next)
+        }
+    }
 
     fun openPlayer() = _ui.update { it.copy(playerOpen = true) }
     fun closePlayer() = _ui.update { it.copy(playerOpen = false) }
@@ -256,6 +309,7 @@ class MusicViewModel(
                     repository = app.container.repository,
                     hub = app.container.hub,
                     connection = app.container.playbackConnection,
+                    playlistPreferences = app.container.playlistPreferences,
                 )
             }
         }

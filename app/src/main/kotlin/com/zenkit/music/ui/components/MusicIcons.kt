@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 enum class MusicGlyph {
     Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Queue, Back, ChevronDown,
     Search, Close, Refresh, Sort, Check, Folder, MusicNote, ArrowUp, ArrowDown,
-    Timer, Equalizer,
+    Timer, Equalizer, Plus, Trash, Pencil, Playlist,
 }
 
 @Composable
@@ -186,6 +186,29 @@ fun MusicIcon(
                 drawCircle(tint, radius = s * 0.085f, center = p(0.26f, 0.34f))
                 drawCircle(tint, radius = s * 0.085f, center = p(0.5f, 0.64f))
                 drawCircle(tint, radius = s * 0.085f, center = p(0.74f, 0.42f))
+            }
+            MusicGlyph.Plus -> {
+                line(0.5f, 0.2f, 0.5f, 0.8f)
+                line(0.2f, 0.5f, 0.8f, 0.5f)
+            }
+            MusicGlyph.Trash -> {
+                line(0.18f, 0.28f, 0.82f, 0.28f)
+                polyline(0.38f to 0.28f, 0.4f to 0.16f, 0.6f to 0.16f, 0.62f to 0.28f)
+                polyline(0.26f to 0.28f, 0.3f to 0.82f, 0.7f to 0.82f, 0.74f to 0.28f)
+                line(0.44f, 0.42f, 0.44f, 0.68f)
+                line(0.56f, 0.42f, 0.56f, 0.68f)
+            }
+            MusicGlyph.Pencil -> {
+                polyline(0.2f to 0.8f, 0.24f to 0.62f, 0.68f to 0.18f, 0.82f to 0.32f, 0.38f to 0.76f, 0.2f to 0.8f)
+                line(0.58f, 0.28f, 0.72f, 0.42f)
+            }
+            MusicGlyph.Playlist -> {
+                drawCircle(tint, radius = s * 0.035f, center = p(0.2f, 0.3f))
+                drawCircle(tint, radius = s * 0.035f, center = p(0.2f, 0.5f))
+                drawCircle(tint, radius = s * 0.035f, center = p(0.2f, 0.7f))
+                line(0.36f, 0.3f, 0.84f, 0.3f)
+                line(0.36f, 0.5f, 0.84f, 0.5f)
+                line(0.36f, 0.7f, 0.7f, 0.7f)
             }
         }
     }

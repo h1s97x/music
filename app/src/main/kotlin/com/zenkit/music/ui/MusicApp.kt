@@ -37,6 +37,7 @@ import com.zenkit.music.domain.format.AudioPermissionRules
 fun MusicApp(viewModel: MusicViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
 
@@ -67,6 +68,7 @@ fun MusicApp(viewModel: MusicViewModel) {
         ui.openAlbumId != null -> "album:${ui.openAlbumId}"
         ui.openArtistName != null -> "artist:${ui.openArtistName}"
         ui.openFolderPath != null -> "folder:${ui.openFolderPath}"
+        ui.openPlaylistId != null -> "playlist:${ui.openPlaylistId}"
         else -> HOME_PAGE
     }
     val showPlayer = ui.playerOpen && playback.currentTrack != null
@@ -123,9 +125,27 @@ fun MusicApp(viewModel: MusicViewModel) {
                         )
                     }
                 }
+                key.startsWith("playlist:") -> {
+                    val playlist = playlists.firstOrNull { it.id == key.removePrefix("playlist:") }
+                    if (playlist != null) {
+                        PlaylistDetail(
+                            playlist = playlist,
+                            playlists = playlists,
+                            tracks = library.tracks,
+                            playback = playback,
+                            onBack = viewModel::closeDetail,
+                            onPlay = viewModel::playTracks,
+                            onRemoveTrack = { trackId -> viewModel.removeTrackFromPlaylist(playlist.id, trackId) },
+                            onAddTracks = { ids -> viewModel.addTracksToPlaylist(playlist.id, ids) },
+                            onRename = { name -> viewModel.renamePlaylist(playlist.id, name) },
+                            onDelete = { viewModel.deletePlaylist(playlist.id) },
+                        )
+                    }
+                }
                 else -> LibraryHome(
                     ui = ui,
                     library = library,
+                    playlists = playlists,
                     playback = playback,
                     onTab = viewModel::selectTab,
                     onQuery = viewModel::setQuery,
@@ -143,6 +163,8 @@ fun MusicApp(viewModel: MusicViewModel) {
                     onOpenAlbum = viewModel::openAlbum,
                     onOpenArtist = viewModel::openArtist,
                     onOpenFolder = viewModel::openFolder,
+                    onOpenPlaylist = viewModel::openPlaylist,
+                    onCreatePlaylist = { name -> viewModel.createPlaylist(name) },
                 )
             }
         }

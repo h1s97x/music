@@ -93,6 +93,7 @@ import com.zenkit.music.domain.library.TrackSortKey
 import com.zenkit.music.domain.library.TrackSorter
 import com.zenkit.music.domain.model.Track
 import com.zenkit.music.domain.playback.PlaybackUiState
+import com.zenkit.music.domain.playlist.Playlist
 import com.zenkit.music.ui.components.AlbumArt
 import com.zenkit.music.ui.components.ArtworkPlaceholder
 import com.zenkit.music.ui.components.EqualizerBars
@@ -179,13 +180,14 @@ fun PillButton(
     }
 }
 
-private enum class HomeContent { Permission, Loading, Empty, Songs, Albums, Artists, Folders }
+private enum class HomeContent { Permission, Loading, Empty, Songs, Albums, Artists, Folders, Playlists }
 
 private fun contentOrder(content: HomeContent): Int = when (content) {
     HomeContent.Songs -> 0
     HomeContent.Albums -> 1
     HomeContent.Artists -> 2
     HomeContent.Folders -> 3
+    HomeContent.Playlists -> 4
     else -> -1
 }
 
@@ -193,6 +195,7 @@ private fun contentOrder(content: HomeContent): Int = when (content) {
 fun LibraryHome(
     ui: LibraryUiState,
     library: LibrarySnapshot,
+    playlists: List<Playlist>,
     playback: PlaybackUiState,
     onTab: (LibraryTab) -> Unit,
     onQuery: (String) -> Unit,
@@ -206,10 +209,13 @@ fun LibraryHome(
     onOpenAlbum: (Long) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenFolder: (String) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
+    onCreatePlaylist: (String) -> Unit,
 ) {
     val colors = MusicDesign.colors
     val content = when {
         !ui.permissionGranted -> HomeContent.Permission
+        ui.tab == LibraryTab.PLAYLISTS && !(ui.loading && library.isEmpty) -> HomeContent.Playlists
         ui.loading && library.isEmpty -> HomeContent.Loading
         library.isEmpty -> HomeContent.Empty
         else -> when (ui.tab) {
@@ -217,6 +223,7 @@ fun LibraryHome(
             LibraryTab.ALBUMS -> HomeContent.Albums
             LibraryTab.ARTISTS -> HomeContent.Artists
             LibraryTab.FOLDERS -> HomeContent.Folders
+            LibraryTab.PLAYLISTS -> HomeContent.Playlists
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -290,6 +297,13 @@ fun LibraryHome(
                             folders = library.folders,
                             query = ui.query,
                             onOpenFolder = onOpenFolder,
+                        )
+                        HomeContent.Playlists -> PlaylistsTab(
+                            playlists = playlists,
+                            tracks = library.tracks,
+                            query = ui.query,
+                            onOpenPlaylist = onOpenPlaylist,
+                            onCreatePlaylist = onCreatePlaylist,
                         )
                     }
                 }
@@ -474,6 +488,7 @@ private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
     LibraryTab.ALBUMS -> R.string.tab_albums
     LibraryTab.ARTISTS -> R.string.tab_artists
     LibraryTab.FOLDERS -> R.string.tab_folders
+    LibraryTab.PLAYLISTS -> R.string.tab_playlists
 }
 
 private fun sortLabelRes(key: TrackSortKey): Int = when (key) {
@@ -662,7 +677,7 @@ private fun LoadingCard() {
 }
 
 @Composable
-private fun NoResult() {
+internal fun NoResult() {
     val scheme = MaterialTheme.colorScheme
     val colors = MusicDesign.colors
     Box(
@@ -1021,7 +1036,7 @@ private fun FoldersTab(folders: List<Folder>, query: String, onOpenFolder: (Stri
 }
 
 @Composable
-private fun DetailTopBar(title: String, onBack: () -> Unit) {
+internal fun DetailTopBar(title: String, onBack: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
