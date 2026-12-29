@@ -28,7 +28,7 @@
 
 ## 安装与构建
 
-需要 JDK 17 与 Android SDK 36。依赖本地共享库 zenkit-common，构建前需先将其发布到本地 Maven 仓库或按项目配置传入其路径（`-PzenkitCommonPath`）。
+需要 JDK 17 与 Android SDK 36。项目依赖共享库 `zenkit-common`（JitPack 坐标 `com.github.h1s97x:common:v0.1.0`，仓库 `https://jitpack.io`，首次解析需要联网）。如果本地有 zenkit-common 源码，可加 `-PzenkitCommonPath=<zenkit-common 目录>` 以源码方式一起构建。
 
 ```bash
 ./gradlew :app:assembleDebug
