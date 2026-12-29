@@ -102,6 +102,37 @@ class TrackTest {
     }
 
     @Test
+    fun trackFactoryKeepsFullNameWhenExtensionLeavesEmptyStem() {
+        val dotFile = TrackFactory.create(
+            id = 3L, title = null, artist = null, album = null, albumId = null,
+            durationMs = 1000L, uri = "content://x/3",
+            path = "/storage/Music/.mp3", displayName = ".mp3",
+        )
+        assertEquals(".mp3", dotFile.title)
+
+        val fromPathOnly = TrackFactory.create(
+            id = 4L, title = null, artist = null, album = null, albumId = null,
+            durationMs = 1000L, uri = "content://x/4",
+            path = "/storage/Music/.mp3",
+        )
+        assertEquals(".mp3", fromPathOnly.title)
+
+        val noExtension = TrackFactory.create(
+            id = 5L, title = null, artist = null, album = null, albumId = null,
+            durationMs = 1000L, uri = "content://x/5",
+            displayName = "无扩展名",
+        )
+        assertEquals("无扩展名", noExtension.title)
+
+        val placeholderName = TrackFactory.create(
+            id = 6L, title = null, artist = null, album = null, albumId = null,
+            durationMs = 1000L, uri = "content://x/6",
+            displayName = "<unknown>",
+        )
+        assertEquals(TrackDefaults.UNKNOWN_TITLE, placeholderName.title)
+    }
+
+    @Test
     fun trackFactoryTreatsMediaStoreUnknownPlaceholderAsMissing() {
         val track = TrackFactory.create(
             id = 5L,

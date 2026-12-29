@@ -75,8 +75,8 @@ object TrackFactory {
     ): Track {
         val cleanDisplayName = clean(displayName)
         val cleanTitle = clean(title)
-            ?: cleanDisplayName?.substringBeforeLast('.')
-            ?: FolderPaths.fileName(path)?.substringBeforeLast('.')?.let(::clean)
+            ?: titleFromFileName(cleanDisplayName)
+            ?: titleFromFileName(FolderPaths.fileName(path))
             ?: TrackDefaults.UNKNOWN_TITLE
         return Track(
             id = id,
@@ -99,5 +99,15 @@ object TrackFactory {
     private fun clean(value: String?): String? {
         val trimmed = value?.trim()?.ifEmpty { null } ?: return null
         return trimmed.takeUnless { it.equals("<unknown>", ignoreCase = true) }
+    }
+
+    /**
+     * Derives a title from a file name by dropping its extension. Names that would leave an empty
+     * stem (like ".mp3") keep the full name instead of falling through to the unknown placeholder.
+     */
+    private fun titleFromFileName(name: String?): String? {
+        val cleaned = clean(name) ?: return null
+        val stem = cleaned.substringBeforeLast('.').ifBlank { cleaned }
+        return clean(stem)
     }
 }
