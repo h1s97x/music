@@ -14,6 +14,7 @@ data class PlaybackUiState(
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
     val sleepTimer: SleepTimerState = SleepTimerState(),
+    val equalizer: EqualizerSettings = EqualizerSettings(),
 ) {
     val isEmpty: Boolean get() = tracks.isEmpty() || order.isEmpty()
     val currentTrack: Track? get() = if (isEmpty) null else tracks.getOrNull(order.getOrNull(cursor) ?: -1)

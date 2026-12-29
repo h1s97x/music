@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.zenkit.music.R
 import com.zenkit.music.domain.format.TimeFormat
+import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimerMode
@@ -93,11 +94,13 @@ fun NowPlayingScreen(
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
     onSetSleepTimer: (SleepTimerMode) -> Unit,
+    onSetEqualizer: (EqualizerSettings) -> Unit,
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
+    var showEqualizerSheet by remember { mutableStateOf(false) }
     val duration = state.durationOrTrack
     val targetFraction = (dragFraction ?: TimeFormat.progress(positionMs, duration)).coerceIn(0f, 1f)
     // Glide between 250 ms position ticks while playing; follow the finger 1:1 while dragging.
@@ -374,6 +377,12 @@ fun NowPlayingScreen(
                     active = sleepTimer.isActive,
                     onClick = { showSleepTimerSheet = true },
                 )
+                ToolPill(
+                    text = stringResource(R.string.equalizer_title),
+                    glyph = MusicGlyph.Equalizer,
+                    active = state.equalizer.enabled,
+                    onClick = { showEqualizerSheet = true },
+                )
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -383,6 +392,13 @@ fun NowPlayingScreen(
                 timer = state.sleepTimer,
                 onSelect = onSetSleepTimer,
                 onDismiss = { showSleepTimerSheet = false },
+            )
+        }
+        if (showEqualizerSheet) {
+            EqualizerSheet(
+                settings = state.equalizer,
+                onChange = onSetEqualizer,
+                onDismiss = { showEqualizerSheet = false },
             )
         }
     }

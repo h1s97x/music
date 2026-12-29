@@ -182,6 +182,7 @@ fun MusicApp(viewModel: MusicViewModel) {
                 onCycleRepeat = viewModel::cycleRepeat,
                 onOpenQueue = viewModel::openQueue,
                 onSetSleepTimer = viewModel::setSleepTimer,
+                onSetEqualizer = viewModel::setEqualizer,
             )
         }
 

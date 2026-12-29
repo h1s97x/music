@@ -3,6 +3,7 @@ package com.zenkit.music.playback
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.media.audiofx.Equalizer as SystemEqualizer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -20,8 +21,11 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.zenkit.music.MusicApplication
 import com.zenkit.music.R
+import com.zenkit.music.data.EqualizerPreferences
 import com.zenkit.music.data.PlaybackPreferences
 import com.zenkit.music.domain.model.Track
+import com.zenkit.music.domain.playback.EqualizerCurves
+import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackQueue
 import com.zenkit.music.domain.playback.PlaybackSnapshot
 import com.zenkit.music.domain.playback.PlaybackUiState
@@ -31,6 +35,7 @@ import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimer
 import com.zenkit.music.domain.playback.SleepTimerState
 import java.util.Random
+import kotlin.math.roundToInt
 
 /**
  * Media3 MediaSessionService: owns ExoPlayer, keeps playback alive in the background
@@ -41,10 +46,14 @@ class MusicPlaybackService : MediaSessionService() {
 
     private lateinit var hub: PlaybackHub
     private lateinit var prefs: PlaybackPreferences
+    private lateinit var eqPrefs: EqualizerPreferences
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var queue: QueueState = QueueState()
     private var sleepTimer: SleepTimerState = SleepTimerState()
+    private var equalizerSettings: EqualizerSettings = EqualizerSettings()
+    private var systemEqualizer: SystemEqualizer? = null
+    private var equalizerSessionId: Int = 0
     private var restoring = false
     private val random = Random()
     private val handler = Handler(Looper.getMainLooper())
@@ -123,6 +132,8 @@ class MusicPlaybackService : MediaSessionService() {
         val container = (application as MusicApplication).container
         hub = container.hub
         prefs = container.playbackPreferences
+        eqPrefs = container.equalizerPreferences
+        equalizerSettings = eqPrefs.load()
         createPlaybackChannel()
         val exo = ExoPlayer.Builder(this)
             .setAudioAttributes(
@@ -172,6 +183,7 @@ class MusicPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         hub.setCommandHandler(null)
+        releaseSystemEqualizer()
         saveSnapshot()
         session?.run {
             player.release()
@@ -200,7 +212,48 @@ class MusicPlaybackService : MediaSessionService() {
     private fun handleCommand(command: PlaybackCommand) {
         when (command) {
             is PlaybackCommand.SetSleepTimer -> applySleepTimer(command.mode)
+            is PlaybackCommand.SetEqualizer -> applyEqualizer(command.settings)
         }
+    }
+
+    private fun applyEqualizer(settings: EqualizerSettings) {
+        equalizerSettings = settings
+        eqPrefs.save(settings)
+        player?.let { syncSystemEqualizer(it) }
+        publish()
+    }
+
+    /** Attaches the platform equalizer to the player audio session and pushes the current curve into it. */
+    private fun syncSystemEqualizer(exo: ExoPlayer) {
+        val sessionId = exo.audioSessionId
+        if (sessionId <= 0) return
+        if (sessionId != equalizerSessionId || systemEqualizer == null) {
+            releaseSystemEqualizer()
+            val created = runCatching { SystemEqualizer(0, sessionId) }.getOrNull() ?: return
+            systemEqualizer = created
+            equalizerSessionId = sessionId
+        }
+        val eq = systemEqualizer ?: return
+        runCatching {
+            eq.enabled = equalizerSettings.enabled
+            val range = eq.bandLevelRange
+            val low = maxOf(range[0].toInt(), Short.MIN_VALUE.toInt())
+            val high = minOf(range[1].toInt(), Short.MAX_VALUE.toInt())
+            val bands = eq.numberOfBands.toInt()
+            for (band in 0 until bands) {
+                val centerHz = eq.getCenterFreq(band.toShort()) / 1000f
+                val db = EqualizerCurves.dbForFrequency(equalizerSettings, centerHz)
+                val millibels = (db * 100f).roundToInt().coerceIn(low, high)
+                eq.setBandLevel(band.toShort(), millibels.toShort())
+            }
+        }
+    }
+
+    private fun releaseSystemEqualizer() {
+        val eq = systemEqualizer
+        systemEqualizer = null
+        equalizerSessionId = 0
+        if (eq != null) runCatching { eq.release() }
     }
 
     private fun applySleepTimer(mode: com.zenkit.music.domain.playback.SleepTimerMode) {
@@ -333,6 +386,7 @@ class MusicPlaybackService : MediaSessionService() {
             ?: tracks.getOrNull(currentIndex ?: -1)?.durationMs
             ?: 0L
         val position = if (exo.playbackState == Player.STATE_ENDED) 0L else exo.currentPosition.coerceAtLeast(0L)
+        syncSystemEqualizer(exo)
         hub.set(
             PlaybackUiState(
                 tracks = tracks,
@@ -345,6 +399,7 @@ class MusicPlaybackService : MediaSessionService() {
                 positionMs = position,
                 durationMs = duration,
                 sleepTimer = sleepTimer,
+                equalizer = equalizerSettings,
             ),
         )
     }

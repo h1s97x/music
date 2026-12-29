@@ -21,6 +21,7 @@ import com.zenkit.music.domain.format.AudioPermissionRules
 import com.zenkit.music.domain.library.LibrarySnapshot
 import com.zenkit.music.domain.library.TrackSortKey
 import com.zenkit.music.domain.model.Track
+import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimerMode
@@ -222,6 +223,10 @@ class MusicViewModel(
 
     fun setSleepTimer(mode: SleepTimerMode) {
         hub.dispatch(PlaybackCommand.SetSleepTimer(mode))
+    }
+
+    fun setEqualizer(settings: EqualizerSettings) {
+        hub.dispatch(PlaybackCommand.SetEqualizer(settings))
     }
 
     private fun withController(block: (MediaController) -> Unit) {
