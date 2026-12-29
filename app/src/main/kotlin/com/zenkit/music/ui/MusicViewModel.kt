@@ -302,8 +302,11 @@ class MusicViewModel(
 
     fun clearLyrics() {
         val trackId = _lyrics.value.trackId ?: return
+        val path = hub.state.value.currentTrack?.takeIf { it.id == trackId }?.path
         lyricsStore.remove(trackId)
-        _lyrics.value = LyricsUiState(trackId = trackId, notice = LyricsNotice.REMOVED)
+        // Reload so a sidecar .lrc for the same track shows again instead of an empty panel.
+        loadLyrics(trackId, path)
+        _lyrics.update { if (it.trackId == trackId) it.copy(notice = LyricsNotice.REMOVED) else it }
     }
 
     fun consumeLyricsNotice() {
