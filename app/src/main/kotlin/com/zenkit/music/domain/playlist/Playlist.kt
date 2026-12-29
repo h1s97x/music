@@ -26,7 +26,7 @@ object PlaylistOps {
     }
 
     fun create(playlists: List<Playlist>, id: String, name: String, trackIds: List<Long> = emptyList()): List<Playlist> {
-        if (id.isBlank() || nameError(name, playlists) != null) return playlists
+        if (id.isBlank() || playlists.any { it.id == id } || nameError(name, playlists) != null) return playlists
         return playlists + Playlist(id = id, name = sanitizeName(name), trackIds = trackIds.filter { it > 0L }.distinct())
     }
 

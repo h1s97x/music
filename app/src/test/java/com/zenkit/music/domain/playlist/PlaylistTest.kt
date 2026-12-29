@@ -48,6 +48,13 @@ class PlaylistTest {
     }
 
     @Test
+    fun createRejectsDuplicateId() {
+        val created = PlaylistOps.create(emptyList(), "id1", "通勤")
+        assertEquals(created, PlaylistOps.create(created, "id1", "睡前"))
+        assertEquals(created, PlaylistOps.create(created, " ", "睡前"))
+    }
+
+    @Test
     fun renameUpdatesOnlyTargetAndValidates() {
         val lists = listOf(Playlist("a", "一"), Playlist("b", "二"))
         val renamed = PlaylistOps.rename(lists, "a", "  三  ")
