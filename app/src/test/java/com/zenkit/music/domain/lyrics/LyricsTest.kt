@@ -106,4 +106,42 @@ class LyricsTest {
         val huge = LyricsFiles.limit("x".repeat(LyricsFiles.MAX_CHARS + 50))
         assertEquals(LyricsFiles.MAX_CHARS, huge.length)
     }
+
+    @Test
+    fun limitNeverSplitsSurrogatePairs() {
+        val emoji = "\uD83D\uDE00"
+        val straddling = "a".repeat(LyricsFiles.MAX_CHARS - 1) + emoji + "tail"
+        val limited = LyricsFiles.limit(straddling)
+        assertEquals(LyricsFiles.MAX_CHARS - 1, limited.length)
+        assertFalse(limited.last().isHighSurrogate())
+        assertTrue(limited.endsWith("a"))
+
+        val exactFit = "a".repeat(LyricsFiles.MAX_CHARS) + emoji
+        assertEquals("a".repeat(LyricsFiles.MAX_CHARS), LyricsFiles.limit(exactFit))
+
+        val pairInside = "a".repeat(LyricsFiles.MAX_CHARS - 2) + emoji + "zzzz"
+        val kept = LyricsFiles.limit(pairInside)
+        assertEquals(LyricsFiles.MAX_CHARS, kept.length)
+        assertTrue(kept.endsWith(emoji))
+    }
+
+    @Test
+    fun parsesLargeTimestampHoursAndWhitespacePaddedLines() {
+        val lyrics = assertNotNull(LrcParser.parse("   [100:00.00]  尾声  \n[00:00.00] 开头"))
+        assertEquals(listOf(0L, 6_000_000L), lyrics.lines.map { it.timeMs })
+        assertEquals(listOf("开头", "尾声"), lyrics.lines.map { it.text })
+    }
+
+    @Test
+    fun emptyLyricsHasNoActiveLine() {
+        assertEquals(-1, Lyrics().activeLineIndex(5_000L))
+        assertTrue(Lyrics().isEmpty)
+        assertEquals(-1, Lyrics(lines = emptyList(), synced = false).activeLineIndex(0L))
+    }
+
+    @Test
+    fun sidecarPathHandlesWindowsPathsAndUppercaseSchemes() {
+        assertEquals("C:\\Music\\song.lrc", LyricsFiles.sidecarPath("C:\\Music\\song.mp3"))
+        assertNull(LyricsFiles.sidecarPath("CONTENT://media/external/audio/1"))
+    }
 }

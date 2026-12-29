@@ -41,7 +41,12 @@ object LyricsFiles {
     }
 
     /** Truncates oversized text at a safe maximum so a huge file cannot stall parsing. */
-    fun limit(raw: String): String = if (raw.length <= MAX_CHARS) raw else raw.substring(0, MAX_CHARS)
+    fun limit(raw: String): String {
+        if (raw.length <= MAX_CHARS) return raw
+        // Never cut between a high and low surrogate: dropping half of a pair yields invalid text.
+        val end = if (raw[MAX_CHARS - 1].isHighSurrogate()) MAX_CHARS - 1 else MAX_CHARS
+        return raw.substring(0, end)
+    }
 }
 
 /** Pure LRC parser: timed lines, metadata tags, offsets, enhanced word tags and plain-text fallback. */
