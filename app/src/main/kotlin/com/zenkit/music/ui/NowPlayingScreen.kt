@@ -85,6 +85,7 @@ import kotlinx.coroutines.launch
 fun NowPlayingScreen(
     state: PlaybackUiState,
     positionMs: Long,
+    lyrics: LyricsUiState,
     onClose: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
@@ -95,12 +96,15 @@ fun NowPlayingScreen(
     onOpenQueue: () -> Unit,
     onSetSleepTimer: (SleepTimerMode) -> Unit,
     onSetEqualizer: (EqualizerSettings) -> Unit,
+    onImportLyrics: () -> Unit,
+    onClearLyrics: () -> Unit,
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
     val duration = state.durationOrTrack
     val targetFraction = (dragFraction ?: TimeFormat.progress(positionMs, duration)).coerceIn(0f, 1f)
     // Glide between 250 ms position ticks while playing; follow the finger 1:1 while dragging.
@@ -179,32 +183,54 @@ fun NowPlayingScreen(
                 )
             }
 
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth(),
+                val artSize = minOf(maxWidth, maxHeight).coerceAtMost(340.dp)
+                val artShape = RoundedCornerShape(30.dp)
+                val shadowColor = scheme.onBackground.copy(alpha = 0.22f)
+                AnimatedContent(
+                    targetState = showLyrics,
+                    transitionSpec = {
+                        (fadeIn(tween(260)) + scaleIn(tween(280, easing = FastOutSlowInEasing), initialScale = 0.94f)) togetherWith
+                            (fadeOut(tween(180)) + scaleOut(tween(200), targetScale = 1.03f))
+                    },
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
-                ) {
-                    val artSize = minOf(maxWidth, maxHeight).coerceAtMost(340.dp)
-                    val artShape = RoundedCornerShape(30.dp)
-                    val shadowColor = scheme.onBackground.copy(alpha = 0.22f)
-                    AnimatedContent(
-                        targetState = track.albumId,
-                        transitionSpec = {
-                            (fadeIn(tween(300)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f)) togetherWith
-                                (fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 1.04f))
-                        },
-                        label = "nowPlayingCover",
-                    ) { albumId ->
-                        Box(
-                            modifier = Modifier
-                                .size(artSize)
-                                .shadow(22.dp, artShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
-                                .clip(artShape),
-                        ) {
-                            AlbumArt(albumId = albumId, size = artSize, corner = 30.dp, shimmer = true)
+                    label = "nowPlayingCenter",
+                ) { lyricsMode ->
+                    if (lyricsMode) {
+                        LyricsPanel(
+                            trackId = track.id,
+                            lyrics = lyrics.lyrics,
+                            loading = lyrics.loading,
+                            imported = lyrics.imported,
+                            positionMs = positionMs,
+                            onSeek = onSeek,
+                            onImport = onImportLyrics,
+                            onClear = onClearLyrics,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            AnimatedContent(
+                                targetState = track.albumId,
+                                transitionSpec = {
+                                    (fadeIn(tween(300)) + scaleIn(tween(320, easing = FastOutSlowInEasing), initialScale = 0.92f)) togetherWith
+                                        (fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 1.04f))
+                                },
+                                label = "nowPlayingCover",
+                            ) { albumId ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(artSize)
+                                        .shadow(22.dp, artShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
+                                        .clip(artShape),
+                                ) {
+                                    AlbumArt(albumId = albumId, size = artSize, corner = 30.dp, shimmer = true)
+                                }
+                            }
                         }
                     }
                 }
@@ -382,6 +408,12 @@ fun NowPlayingScreen(
                     glyph = MusicGlyph.Equalizer,
                     active = state.equalizer.enabled,
                     onClick = { showEqualizerSheet = true },
+                )
+                ToolPill(
+                    text = stringResource(R.string.lyrics_title),
+                    glyph = MusicGlyph.Lyrics,
+                    active = showLyrics,
+                    onClick = { showLyrics = !showLyrics },
                 )
             }
             Spacer(Modifier.height(12.dp))

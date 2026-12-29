@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 enum class MusicGlyph {
     Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Queue, Back, ChevronDown,
     Search, Close, Refresh, Sort, Check, Folder, MusicNote, ArrowUp, ArrowDown,
-    Timer, Equalizer, Plus, Trash, Pencil, Playlist,
+    Timer, Equalizer, Plus, Trash, Pencil, Playlist, Lyrics,
 }
 
 @Composable
@@ -209,6 +209,18 @@ fun MusicIcon(
                 line(0.36f, 0.3f, 0.84f, 0.3f)
                 line(0.36f, 0.5f, 0.84f, 0.5f)
                 line(0.36f, 0.7f, 0.7f, 0.7f)
+            }
+            MusicGlyph.Lyrics -> {
+                drawRoundRect(
+                    tint,
+                    p(0.1f, 0.16f),
+                    Size(w * 0.8f, h * 0.68f),
+                    CornerRadius(w * 0.16f),
+                    style = stroke,
+                )
+                line(0.28f, 0.38f, 0.72f, 0.38f)
+                line(0.28f, 0.5f, 0.72f, 0.5f)
+                line(0.28f, 0.62f, 0.56f, 0.62f)
             }
         }
     }

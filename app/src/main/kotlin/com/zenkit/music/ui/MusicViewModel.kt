@@ -16,11 +16,15 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.zenkit.music.MusicApplication
+import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MusicRepository
 import com.zenkit.music.data.PlaylistPreferences
 import com.zenkit.music.domain.format.AudioPermissionRules
 import com.zenkit.music.domain.library.LibrarySnapshot
 import com.zenkit.music.domain.library.TrackSortKey
+import com.zenkit.music.domain.lyrics.LrcParser
+import com.zenkit.music.domain.lyrics.Lyrics
+import com.zenkit.music.domain.lyrics.LyricsFiles
 import com.zenkit.music.domain.model.Track
 import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackUiState
@@ -32,14 +36,20 @@ import com.zenkit.music.playback.MediaItemMapper
 import com.zenkit.music.playback.PlaybackCommand
 import com.zenkit.music.playback.PlaybackConnection
 import com.zenkit.music.playback.PlaybackHub
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
 
@@ -66,12 +76,23 @@ data class LibraryUiState(
         get() = openAlbumId != null || openArtistName != null || openFolderPath != null || openPlaylistId != null
 }
 
+enum class LyricsNotice { IMPORTED, IMPORT_EMPTY, IMPORT_FAILED, REMOVED }
+
+data class LyricsUiState(
+    val trackId: Long? = null,
+    val lyrics: Lyrics? = null,
+    val loading: Boolean = false,
+    val imported: Boolean = false,
+    val notice: LyricsNotice? = null,
+)
+
 class MusicViewModel(
     private val appContext: Context,
     private val repository: MusicRepository,
     private val hub: PlaybackHub,
     private val connection: PlaybackConnection,
     private val playlistPreferences: PlaylistPreferences,
+    private val lyricsStore: LyricsStore,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(LibraryUiState())
@@ -84,6 +105,11 @@ class MusicViewModel(
 
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+
+    private val _lyrics = MutableStateFlow(LyricsUiState())
+    val lyrics: StateFlow<LyricsUiState> = _lyrics.asStateFlow()
+    private var lyricsTrackId: Long? = null
+    private var lyricsLoadJob: Job? = null
 
     /** While set, the 250ms tick loop keeps the optimistic seek target instead of reading the controller. */
     private var seekGuardUntilMs = 0L
@@ -104,6 +130,18 @@ class MusicViewModel(
                     state.positionMs
                 }
             }
+        }
+        viewModelScope.launch {
+            hub.state
+                .map { it.currentTrack?.let { track -> track.id to track.path } }
+                .distinctUntilChanged()
+                .collect { current ->
+                    val trackId = current?.first
+                    if (trackId != lyricsTrackId) {
+                        lyricsTrackId = trackId
+                        loadLyrics(trackId, current?.second)
+                    }
+                }
         }
     }
 
@@ -210,6 +248,87 @@ class MusicViewModel(
         }
     }
 
+    // ---- Lyrics ----
+
+    fun importLyrics(uri: Uri) {
+        val trackId = _lyrics.value.trackId ?: return
+        viewModelScope.launch {
+            val raw = withContext(Dispatchers.IO) { readUriText(uri) }
+            if (raw == null) {
+                _lyrics.update { if (it.trackId == trackId) it.copy(notice = LyricsNotice.IMPORT_FAILED) else it }
+                return@launch
+            }
+            val limited = LyricsFiles.limit(raw)
+            val parsed = LrcParser.parse(limited)
+            if (parsed == null) {
+                _lyrics.update { if (it.trackId == trackId) it.copy(notice = LyricsNotice.IMPORT_EMPTY) else it }
+                return@launch
+            }
+            if (_lyrics.value.trackId != trackId) return@launch
+            lyricsStore.save(trackId, limited)
+            _lyrics.value = LyricsUiState(
+                trackId = trackId,
+                lyrics = parsed,
+                loading = false,
+                imported = true,
+                notice = LyricsNotice.IMPORTED,
+            )
+        }
+    }
+
+    fun clearLyrics() {
+        val trackId = _lyrics.value.trackId ?: return
+        lyricsStore.remove(trackId)
+        _lyrics.value = LyricsUiState(trackId = trackId, notice = LyricsNotice.REMOVED)
+    }
+
+    fun consumeLyricsNotice() {
+        _lyrics.update { if (it.notice != null) it.copy(notice = null) else it }
+    }
+
+    private fun loadLyrics(trackId: Long?, path: String?) {
+        lyricsLoadJob?.cancel()
+        lyricsLoadJob = null
+        if (trackId == null) {
+            _lyrics.value = LyricsUiState()
+            return
+        }
+        val stored = lyricsStore.load(trackId)?.let { LrcParser.parse(LyricsFiles.limit(it)) }
+        if (stored != null) {
+            _lyrics.value = LyricsUiState(trackId = trackId, lyrics = stored, imported = true)
+            return
+        }
+        _lyrics.value = LyricsUiState(trackId = trackId, loading = true)
+        lyricsLoadJob = viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) { readSidecar(path) }
+            if (_lyrics.value.trackId == trackId) {
+                _lyrics.value = LyricsUiState(trackId = trackId, lyrics = loaded, loading = false)
+            }
+        }
+    }
+
+    private fun readSidecar(path: String?): Lyrics? {
+        val sidecar = LyricsFiles.sidecarPath(path) ?: return null
+        val file = File(sidecar)
+        if (!file.isFile || file.length() > LyricsFiles.MAX_CHARS * 4L) return null
+        return runCatching { LrcParser.parse(LyricsFiles.limit(file.readText(Charsets.UTF_8))) }.getOrNull()
+    }
+
+    private fun readUriText(uri: Uri): String? = runCatching {
+        appContext.contentResolver.openInputStream(uri)?.use { stream ->
+            stream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val builder = StringBuilder()
+                val buffer = CharArray(8192)
+                while (builder.length < LyricsFiles.MAX_CHARS) {
+                    val count = reader.read(buffer, 0, minOf(buffer.size, LyricsFiles.MAX_CHARS - builder.length))
+                    if (count < 0) break
+                    builder.append(buffer, 0, count)
+                }
+                builder.toString()
+            }
+        }
+    }.getOrNull()
+
     fun openPlayer() = _ui.update { it.copy(playerOpen = true) }
     fun closePlayer() = _ui.update { it.copy(playerOpen = false) }
     fun openQueue() = _ui.update { it.copy(queueOpen = true) }
@@ -310,6 +429,7 @@ class MusicViewModel(
                     hub = app.container.hub,
                     connection = app.container.playbackConnection,
                     playlistPreferences = app.container.playlistPreferences,
+                    lyricsStore = app.container.lyricsStore,
                 )
             }
         }

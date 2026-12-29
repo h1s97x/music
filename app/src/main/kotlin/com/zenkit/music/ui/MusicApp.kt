@@ -1,6 +1,7 @@
 package com.zenkit.music.ui
 
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,14 +24,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.zenkit.music.R
 import com.zenkit.music.domain.format.AudioPermissionRules
 
 @Composable
@@ -40,10 +45,29 @@ fun MusicApp(viewModel: MusicViewModel) {
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
+    val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { viewModel.onPermissionResult() }
+    val lyricsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.importLyrics(uri) }
+
+    val context = LocalContext.current
+    val lyricsNoticeText = when (lyrics.notice) {
+        LyricsNotice.IMPORTED -> stringResource(R.string.lyrics_notice_imported)
+        LyricsNotice.IMPORT_EMPTY -> stringResource(R.string.lyrics_notice_empty)
+        LyricsNotice.IMPORT_FAILED -> stringResource(R.string.lyrics_notice_failed)
+        LyricsNotice.REMOVED -> stringResource(R.string.lyrics_notice_removed)
+        null -> null
+    }
+    LaunchedEffect(lyrics.notice) {
+        if (lyricsNoticeText != null) {
+            Toast.makeText(context, lyricsNoticeText, Toast.LENGTH_SHORT).show()
+            viewModel.consumeLyricsNotice()
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -195,6 +219,7 @@ fun MusicApp(viewModel: MusicViewModel) {
             NowPlayingScreen(
                 state = playback,
                 positionMs = positionMs,
+                lyrics = lyrics,
                 onClose = viewModel::closePlayer,
                 onTogglePlay = viewModel::togglePlayPause,
                 onNext = viewModel::next,
@@ -205,6 +230,8 @@ fun MusicApp(viewModel: MusicViewModel) {
                 onOpenQueue = viewModel::openQueue,
                 onSetSleepTimer = viewModel::setSleepTimer,
                 onSetEqualizer = viewModel::setEqualizer,
+                onImportLyrics = { lyricsLauncher.launch(arrayOf("*/*")) },
+                onClearLyrics = viewModel::clearLyrics,
             )
         }
 

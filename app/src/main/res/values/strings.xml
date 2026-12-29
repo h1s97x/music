@@ -119,6 +119,17 @@
     <string name="action_rename">重命名</string>
     <string name="action_delete">删除</string>
 
+    <!-- 歌词 -->
+    <string name="lyrics_title">歌词</string>
+    <string name="lyrics_import">导入歌词</string>
+    <string name="lyrics_remove">移除歌词</string>
+    <string name="lyrics_empty_title">暂无歌词</string>
+    <string name="lyrics_empty_desc">导入 LRC 或纯文本歌词文件，同名 .lrc 文件会自动识别。</string>
+    <string name="lyrics_notice_imported">歌词已导入</string>
+    <string name="lyrics_notice_empty">未找到可用的歌词内容</string>
+    <string name="lyrics_notice_failed">读取歌词文件失败</string>
+    <string name="lyrics_notice_removed">已移除歌词</string>
+
     <!-- 通知 -->
     <string name="playback_channel_name">播放控制</string>
     <string name="playback_channel_description">显示正在播放的歌曲并提供播放控制</string>
