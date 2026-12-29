@@ -1,5 +1,6 @@
 package com.zenkit.music.ui
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -45,6 +46,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -62,6 +64,7 @@ import com.zenkit.music.R
 import com.zenkit.music.domain.format.TimeFormat
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
+import com.zenkit.music.domain.playback.SleepTimerMode
 import com.zenkit.music.ui.components.AlbumArt
 import com.zenkit.music.ui.components.AnimatedPlayPauseGlyph
 import com.zenkit.music.ui.components.EqualizerBars
@@ -74,6 +77,7 @@ import com.zenkit.music.ui.theme.MusicDesign
 import com.zenkit.music.ui.theme.MusicLargeShape
 import com.zenkit.music.ui.theme.MusicPillShape
 import com.zenkit.music.ui.theme.MusicSmallShape
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -88,10 +92,12 @@ fun NowPlayingScreen(
     onToggleShuffle: () -> Unit,
     onCycleRepeat: () -> Unit,
     onOpenQueue: () -> Unit,
+    onSetSleepTimer: (SleepTimerMode) -> Unit,
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
     var dragFraction by remember { mutableStateOf<Float?>(null) }
+    var showSleepTimerSheet by remember { mutableStateOf(false) }
     val duration = state.durationOrTrack
     val targetFraction = (dragFraction ?: TimeFormat.progress(positionMs, duration)).coerceIn(0f, 1f)
     // Glide between 250 ms position ticks while playing; follow the finger 1:1 while dragging.
@@ -342,7 +348,42 @@ fun NowPlayingScreen(
                     color = scheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.height(10.dp))
+            val sleepTimer = state.sleepTimer
+            val timerNow by produceState(initialValue = SystemClock.elapsedRealtime(), key1 = sleepTimer) {
+                value = SystemClock.elapsedRealtime()
+                while (sleepTimer.isActive) {
+                    delay(1_000L)
+                    value = SystemClock.elapsedRealtime()
+                }
+            }
+            val sleepRemaining = sleepTimer.remainingMs(timerNow)
+            val sleepLabel = when {
+                sleepTimer.endOfTrack -> stringResource(R.string.sleep_timer_end_of_track_short)
+                sleepRemaining != null -> stringResource(R.string.sleep_timer_remaining, TimeFormat.duration(sleepRemaining))
+                else -> stringResource(R.string.sleep_timer_title)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ToolPill(
+                    text = sleepLabel,
+                    glyph = MusicGlyph.Timer,
+                    active = sleepTimer.isActive,
+                    onClick = { showSleepTimerSheet = true },
+                )
+            }
             Spacer(Modifier.height(12.dp))
+        }
+
+        if (showSleepTimerSheet) {
+            SleepTimerSheet(
+                timer = state.sleepTimer,
+                onSelect = onSetSleepTimer,
+                onDismiss = { showSleepTimerSheet = false },
+            )
         }
     }
 }

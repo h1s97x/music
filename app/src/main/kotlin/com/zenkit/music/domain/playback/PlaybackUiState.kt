@@ -13,6 +13,7 @@ data class PlaybackUiState(
     val isPrepared: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 0L,
+    val sleepTimer: SleepTimerState = SleepTimerState(),
 ) {
     val isEmpty: Boolean get() = tracks.isEmpty() || order.isEmpty()
     val currentTrack: Track? get() = if (isEmpty) null else tracks.getOrNull(order.getOrNull(cursor) ?: -1)

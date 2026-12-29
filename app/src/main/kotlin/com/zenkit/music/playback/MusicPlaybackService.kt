@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -27,6 +28,8 @@ import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.QueueState
 import com.zenkit.music.domain.playback.QueueTransition
 import com.zenkit.music.domain.playback.RepeatMode
+import com.zenkit.music.domain.playback.SleepTimer
+import com.zenkit.music.domain.playback.SleepTimerState
 import java.util.Random
 
 /**
@@ -41,6 +44,7 @@ class MusicPlaybackService : MediaSessionService() {
     private var player: ExoPlayer? = null
     private var session: MediaSession? = null
     private var queue: QueueState = QueueState()
+    private var sleepTimer: SleepTimerState = SleepTimerState()
     private var restoring = false
     private val random = Random()
     private val handler = Handler(Looper.getMainLooper())
@@ -48,6 +52,16 @@ class MusicPlaybackService : MediaSessionService() {
         override fun run() {
             saveSnapshot()
             handler.postDelayed(this, SAVE_INTERVAL_MS)
+        }
+    }
+    private val sleepTimerTicker = object : Runnable {
+        override fun run() {
+            if (!sleepTimer.isActive) return
+            if (sleepTimer.isExpired(SystemClock.elapsedRealtime())) {
+                pauseForSleepTimer()
+            } else {
+                handler.postDelayed(this, SLEEP_TIMER_TICK_MS)
+            }
         }
     }
 
@@ -60,7 +74,7 @@ class MusicPlaybackService : MediaSessionService() {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_ENDED && !restoring) {
-                skipNext(auto = true, forcePlay = true)
+                if (!consumeEndOfTrackSleepTimer()) skipNext(auto = true, forcePlay = true)
             }
             publish()
         }
@@ -74,7 +88,7 @@ class MusicPlaybackService : MediaSessionService() {
                 exo.duration > 0L && exo.duration != C.TIME_UNSET &&
                 exo.currentPosition >= exo.duration - END_TOLERANCE_MS
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && atRealEnd && !restoring) {
-                skipNext(auto = true, forcePlay = true)
+                if (!consumeEndOfTrackSleepTimer()) skipNext(auto = true, forcePlay = true)
             }
             publish()
         }
@@ -141,6 +155,7 @@ class MusicPlaybackService : MediaSessionService() {
         setMediaNotificationProvider(provider)
 
         restoreSnapshot()
+        hub.setCommandHandler(::handleCommand)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -156,6 +171,7 @@ class MusicPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        hub.setCommandHandler(null)
         saveSnapshot()
         session?.run {
             player.release()
@@ -179,6 +195,45 @@ class MusicPlaybackService : MediaSessionService() {
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
+    }
+
+    private fun handleCommand(command: PlaybackCommand) {
+        when (command) {
+            is PlaybackCommand.SetSleepTimer -> applySleepTimer(command.mode)
+        }
+    }
+
+    private fun applySleepTimer(mode: com.zenkit.music.domain.playback.SleepTimerMode) {
+        sleepTimer = SleepTimer.start(mode, SystemClock.elapsedRealtime())
+        handler.removeCallbacks(sleepTimerTicker)
+        if (sleepTimer.isActive) handler.postDelayed(sleepTimerTicker, SLEEP_TIMER_TICK_MS)
+        if (sleepTimer.isExpired(SystemClock.elapsedRealtime())) pauseForSleepTimer()
+        publish()
+    }
+
+    /** Stops playback once the sleep timer fires and returns the timer row to the idle state. */
+    private fun pauseForSleepTimer() {
+        sleepTimer = SleepTimer.clear()
+        handler.removeCallbacks(sleepTimerTicker)
+        val exo = player
+        if (exo != null && exo.isPlaying) exo.pause()
+        publish()
+        saveSnapshot()
+    }
+
+    /**
+     * Handles the "finish current track" timer before normal auto-advance.
+     * Returns true when the timer consumed the track end and playback was paused.
+     */
+    private fun consumeEndOfTrackSleepTimer(): Boolean {
+        if (!sleepTimer.endOfTrack) return false
+        sleepTimer = SleepTimer.clear()
+        handler.removeCallbacks(sleepTimerTicker)
+        val exo = player
+        if (exo != null && exo.isPlaying) exo.pause()
+        publish()
+        saveSnapshot()
+        return true
     }
 
     private fun updateRepeatMode(playerMode: Int) {
@@ -289,6 +344,7 @@ class MusicPlaybackService : MediaSessionService() {
                 isPrepared = exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED,
                 positionMs = position,
                 durationMs = duration,
+                sleepTimer = sleepTimer,
             ),
         )
     }
@@ -357,6 +413,7 @@ class MusicPlaybackService : MediaSessionService() {
     companion object {
         const val CHANNEL_ID = "music_playback"
         private const val SAVE_INTERVAL_MS = 5_000L
+        private const val SLEEP_TIMER_TICK_MS = 1_000L
         private const val RESTART_THRESHOLD_MS = 3_000L
         private const val END_TOLERANCE_MS = 100L
     }

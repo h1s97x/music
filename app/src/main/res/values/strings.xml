@@ -68,6 +68,14 @@
     <string name="cd_repeat">循环模式</string>
     <string name="cd_queue">播放队列</string>
 
+    <!-- 定时关闭 -->
+    <string name="sleep_timer_title">定时关闭</string>
+    <string name="sleep_timer_off">关闭</string>
+    <string name="sleep_timer_minutes">%1$d 分钟</string>
+    <string name="sleep_timer_end_of_track">播完当前曲目</string>
+    <string name="sleep_timer_remaining">定时 %1$s</string>
+    <string name="sleep_timer_end_of_track_short">定时 · 播完当前</string>
+
     <!-- 通知 -->
     <string name="playback_channel_name">播放控制</string>
     <string name="playback_channel_description">显示正在播放的歌曲并提供播放控制</string>

@@ -181,6 +181,7 @@ fun MusicApp(viewModel: MusicViewModel) {
                 onToggleShuffle = viewModel::toggleShuffle,
                 onCycleRepeat = viewModel::cycleRepeat,
                 onOpenQueue = viewModel::openQueue,
+                onSetSleepTimer = viewModel::setSleepTimer,
             )
         }
 

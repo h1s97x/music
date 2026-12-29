@@ -18,12 +18,24 @@ class PlaybackHub {
     private val _state = MutableStateFlow(com.zenkit.music.domain.playback.PlaybackUiState())
     val state: StateFlow<com.zenkit.music.domain.playback.PlaybackUiState> = _state.asStateFlow()
 
+    @Volatile
+    private var commandHandler: ((PlaybackCommand) -> Unit)? = null
+
     fun set(state: com.zenkit.music.domain.playback.PlaybackUiState) {
         _state.value = state
     }
 
     fun update(transform: (com.zenkit.music.domain.playback.PlaybackUiState) -> com.zenkit.music.domain.playback.PlaybackUiState) {
         _state.update(transform)
+    }
+
+    /** Registered by [MusicPlaybackService] while it is alive so UI commands reach the player. */
+    fun setCommandHandler(handler: ((PlaybackCommand) -> Unit)?) {
+        commandHandler = handler
+    }
+
+    fun dispatch(command: PlaybackCommand) {
+        commandHandler?.invoke(command)
     }
 }
 

@@ -23,7 +23,9 @@ import com.zenkit.music.domain.library.TrackSortKey
 import com.zenkit.music.domain.model.Track
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
+import com.zenkit.music.domain.playback.SleepTimerMode
 import com.zenkit.music.playback.MediaItemMapper
+import com.zenkit.music.playback.PlaybackCommand
 import com.zenkit.music.playback.PlaybackConnection
 import com.zenkit.music.playback.PlaybackHub
 import kotlinx.coroutines.delay
@@ -216,6 +218,10 @@ class MusicViewModel(
             controller.play()
         }
         closeQueue()
+    }
+
+    fun setSleepTimer(mode: SleepTimerMode) {
+        hub.dispatch(PlaybackCommand.SetSleepTimer(mode))
     }
 
     private fun withController(block: (MediaController) -> Unit) {
