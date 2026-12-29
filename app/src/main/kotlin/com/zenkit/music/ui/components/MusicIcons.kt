@@ -14,9 +14,33 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 
 enum class MusicGlyph {
-    Play, Pause, Next, Previous, Shuffle, Repeat, RepeatOne, Queue, Back, ChevronDown,
-    Search, Close, Refresh, Sort, Check, Folder, MusicNote, ArrowUp, ArrowDown,
-    Timer, Equalizer, Plus, Trash, Pencil, Playlist, Lyrics, Image,
+    Play,
+    Pause,
+    Next,
+    Previous,
+    Shuffle,
+    Repeat,
+    RepeatOne,
+    Queue,
+    Back,
+    ChevronDown,
+    Search,
+    Close,
+    Refresh,
+    Sort,
+    Check,
+    Folder,
+    MusicNote,
+    ArrowUp,
+    ArrowDown,
+    Timer,
+    Equalizer,
+    Plus,
+    Trash,
+    Pencil,
+    Playlist,
+    Lyrics,
+    Image,
 }
 
 @Composable

@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,7 +100,6 @@ import com.zenkit.music.ui.components.MusicGlyph
 import com.zenkit.music.ui.components.MusicIcon
 import com.zenkit.music.ui.components.ShimmerOverlay
 import com.zenkit.music.ui.components.SkeletonBlock
-import kotlinx.coroutines.launch
 import com.zenkit.music.ui.components.pressClickable
 import com.zenkit.music.ui.components.rememberMusicHaptics
 import com.zenkit.music.ui.components.staggeredAppear
@@ -111,6 +109,8 @@ import com.zenkit.music.ui.theme.MusicLargeShape
 import com.zenkit.music.ui.theme.MusicPillShape
 import com.zenkit.music.ui.theme.MusicRowShape
 import com.zenkit.music.ui.theme.MusicSmallShape
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 private val ListBottomPadding = 132.dp
 private val TabularNumbers = "tnum"
@@ -260,11 +260,13 @@ fun LibraryHome(
                 targetState = content,
                 transitionSpec = {
                     val direction = if (contentOrder(targetState) >= contentOrder(initialState)) 1 else -1
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) {
+                    val enter = fadeIn(tween(220)) + slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) {
                         direction * it / 10
-                    }) togetherWith (fadeOut(tween(140)) + slideOutHorizontally(tween(180)) {
+                    }
+                    val exit = fadeOut(tween(140)) + slideOutHorizontally(tween(180)) {
                         -direction * it / 12
-                    })
+                    }
+                    enter togetherWith exit
                 },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 label = "homeContent",

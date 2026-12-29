@@ -56,8 +56,10 @@ object EqualizerCurves {
             val low = frequenciesHz[i]
             val high = frequenciesHz[i + 1]
             if (target <= high) {
-                val t = ((kotlin.math.ln(target) - kotlin.math.ln(low)) /
-                    (kotlin.math.ln(high) - kotlin.math.ln(low))).coerceIn(0f, 1f)
+                val ratio =
+                    (kotlin.math.ln(target) - kotlin.math.ln(low)) /
+                        (kotlin.math.ln(high) - kotlin.math.ln(low))
+                val t = ratio.coerceIn(0f, 1f)
                 return levelsDb[i] + (levelsDb[i + 1] - levelsDb[i]) * t
             }
         }

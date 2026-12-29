@@ -70,7 +70,6 @@ import com.zenkit.music.ui.components.AlbumArt
 import com.zenkit.music.ui.components.AnimatedPlayPauseGlyph
 import com.zenkit.music.ui.components.EqualizerBars
 import com.zenkit.music.ui.components.MusicGlyph
-import com.zenkit.music.ui.components.MusicIcon
 import com.zenkit.music.ui.components.NowPlayingBackdrop
 import com.zenkit.music.ui.components.pressClickable
 import com.zenkit.music.ui.components.rememberMusicHaptics

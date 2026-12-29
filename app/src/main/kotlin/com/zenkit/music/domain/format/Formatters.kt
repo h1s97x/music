@@ -23,7 +23,7 @@ object TimeFormat {
         val totalMinutes = ms.coerceAtLeast(0L) / 60000L
         return when {
             totalMinutes >= 60 -> "${totalMinutes / 60} 小时 ${totalMinutes % 60} 分钟"
-            totalMinutes >= 1 -> "${totalMinutes} 分钟"
+            totalMinutes >= 1 -> "$totalMinutes 分钟"
             else -> "${ms.coerceAtLeast(0L) / 1000L} 秒"
         }
     }

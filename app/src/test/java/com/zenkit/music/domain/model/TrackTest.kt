@@ -74,10 +74,13 @@ class TrackTest {
         assertEquals(TrackDefaults.UNKNOWN_ALBUM, track.album)
         assertEquals(0L, track.albumId)
         assertEquals(0L, track.durationMs)
-        assertEquals(TrackDefaults.UNKNOWN_TITLE, TrackFactory.create(
-            id = 2L, title = null, artist = null, album = null, albumId = null,
-            durationMs = null, uri = "content://media/external/audio/media/2",
-        ).title)
+        assertEquals(
+            TrackDefaults.UNKNOWN_TITLE,
+            TrackFactory.create(
+                id = 2L, title = null, artist = null, album = null, albumId = null,
+                durationMs = null, uri = "content://media/external/audio/media/2",
+            ).title,
+        )
         assertEquals(0, track.trackNumber)
         assertEquals(0, track.year)
         assertEquals(0L, track.dateAddedSec)

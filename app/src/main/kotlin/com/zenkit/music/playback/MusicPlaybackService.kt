@@ -3,7 +3,6 @@ package com.zenkit.music.playback
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
-import android.media.audiofx.Equalizer as SystemEqualizer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +36,7 @@ import com.zenkit.music.domain.playback.SleepTimerState
 import com.zenkit.music.widget.MusicWidget
 import java.util.Random
 import kotlin.math.roundToInt
+import android.media.audiofx.Equalizer as SystemEqualizer
 
 /**
  * Media3 MediaSessionService: owns ExoPlayer, keeps playback alive in the background
