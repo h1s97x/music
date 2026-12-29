@@ -24,7 +24,12 @@ class MusicWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val container = (context.applicationContext as? MusicApplication)?.container ?: return
         val state = container.hub.state.value
-        appWidgetIds.forEach { id -> MusicWidget.render(context, appWidgetManager, id, state) }
+        appWidgetIds.forEach { id -> MusicWidget.render(context, appWidgetManager, id, state, force = true) }
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        super.onDeleted(context, appWidgetIds)
+        appWidgetIds.forEach { id -> MusicWidget.forget(id) }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -55,14 +60,35 @@ private fun PlaybackConnection.withController(block: (MediaController) -> Unit) 
 
 /** Builds the widget RemoteViews and resolves track art / theme colors. */
 object MusicWidget {
+    /** Everything the widget draws; rendered once per change so state publishing stays cheap. */
+    private data class RenderKey(
+        val trackId: Long,
+        val title: String?,
+        val artist: String?,
+        val albumId: Long,
+        val isPlaying: Boolean,
+        val artRevision: Int,
+        val nightMode: Int,
+    )
+
+    private val lastRendered = HashMap<Int, RenderKey>()
+
     fun updateAll(context: Context, state: PlaybackUiState) {
         val manager = AppWidgetManager.getInstance(context) ?: return
         val ids = manager.getAppWidgetIds(ComponentName(context, MusicWidgetProvider::class.java))
         if (ids.isEmpty()) return
-        ids.forEach { id -> render(context, manager, id, state) }
+        ids.forEach { id -> render(context, manager, id, state, force = false) }
     }
 
-    fun render(context: Context, manager: AppWidgetManager, widgetId: Int, state: PlaybackUiState) {
+    fun render(
+        context: Context,
+        manager: AppWidgetManager,
+        widgetId: Int,
+        state: PlaybackUiState,
+        force: Boolean = false,
+    ) {
+        val key = renderKey(context, state)
+        if (!force && lastRendered[widgetId] == key) return
         val track = state.currentTrack
         val views = RemoteViews(context.packageName, R.layout.music_widget)
         views.setTextViewText(
@@ -91,6 +117,25 @@ object MusicWidget {
         views.setOnClickPendingIntent(R.id.widget_toggle, broadcastIntent(context, MusicWidgetProvider.ACTION_TOGGLE, REQUEST_TOGGLE))
         views.setOnClickPendingIntent(R.id.widget_next, broadcastIntent(context, MusicWidgetProvider.ACTION_NEXT, REQUEST_NEXT))
         manager.updateAppWidget(widgetId, views)
+        lastRendered[widgetId] = key
+    }
+
+    /** Drops the cached render key of a removed widget so a later re-add paints from scratch. */
+    fun forget(widgetId: Int) {
+        lastRendered.remove(widgetId)
+    }
+
+    private fun renderKey(context: Context, state: PlaybackUiState): RenderKey {
+        val track = state.currentTrack
+        return RenderKey(
+            trackId = track?.id ?: -1L,
+            title = track?.title,
+            artist = track?.artist,
+            albumId = track?.albumId ?: 0L,
+            isPlaying = state.isPlaying,
+            artRevision = AlbumArtCache.revision.value,
+            nightMode = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK,
+        )
     }
 
     private fun loadArt(context: Context, albumId: Long): Bitmap? {
