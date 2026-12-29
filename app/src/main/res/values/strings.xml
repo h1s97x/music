@@ -139,6 +139,16 @@
     <string name="cover_notice_failed">设置封面失败</string>
     <string name="cover_notice_reset">已恢复默认封面</string>
 
+    <!-- 桌面小部件 -->
+    <string name="widget_name">音乐播放</string>
+    <string name="widget_description">查看当前播放的歌曲并控制播放</string>
+    <string name="widget_no_track">未在播放</string>
+    <string name="widget_no_track_subtitle">打开音乐选择歌曲</string>
+    <string name="widget_art_desc">歌曲封面</string>
+    <string name="widget_action_play">播放</string>
+    <string name="widget_action_pause">暂停</string>
+    <string name="widget_action_next">下一首</string>
+
     <!-- 通知 -->
     <string name="playback_channel_name">播放控制</string>
     <string name="playback_channel_description">显示正在播放的歌曲并提供播放控制</string>

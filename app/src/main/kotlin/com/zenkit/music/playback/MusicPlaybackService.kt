@@ -34,6 +34,7 @@ import com.zenkit.music.domain.playback.QueueTransition
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimer
 import com.zenkit.music.domain.playback.SleepTimerState
+import com.zenkit.music.widget.MusicWidget
 import java.util.Random
 import kotlin.math.roundToInt
 
@@ -191,6 +192,7 @@ class MusicPlaybackService : MediaSessionService() {
         }
         session = null
         player = null
+        MusicWidget.updateAll(this, PlaybackUiState())
         super.onDestroy()
     }
 
@@ -375,7 +377,9 @@ class MusicPlaybackService : MediaSessionService() {
     private fun publish() {
         val exo = player
         if (exo == null) {
-            hub.set(PlaybackUiState())
+            val idle = PlaybackUiState()
+            hub.set(idle)
+            MusicWidget.updateAll(this, idle)
             return
         }
         val size = exo.mediaItemCount
@@ -387,21 +391,21 @@ class MusicPlaybackService : MediaSessionService() {
             ?: 0L
         val position = if (exo.playbackState == Player.STATE_ENDED) 0L else exo.currentPosition.coerceAtLeast(0L)
         syncSystemEqualizer(exo)
-        hub.set(
-            PlaybackUiState(
-                tracks = tracks,
-                order = queue.order,
-                cursor = queue.cursor.coerceIn(0, (queue.size - 1).coerceAtLeast(0)),
-                repeatMode = queue.repeatMode,
-                shuffle = queue.shuffle,
-                isPlaying = exo.isPlaying,
-                isPrepared = exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED,
-                positionMs = position,
-                durationMs = duration,
-                sleepTimer = sleepTimer,
-                equalizer = equalizerSettings,
-            ),
+        val state = PlaybackUiState(
+            tracks = tracks,
+            order = queue.order,
+            cursor = queue.cursor.coerceIn(0, (queue.size - 1).coerceAtLeast(0)),
+            repeatMode = queue.repeatMode,
+            shuffle = queue.shuffle,
+            isPlaying = exo.isPlaying,
+            isPrepared = exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED,
+            positionMs = position,
+            durationMs = duration,
+            sleepTimer = sleepTimer,
+            equalizer = equalizerSettings,
         )
+        hub.set(state)
+        MusicWidget.updateAll(this, state)
     }
 
     private fun saveSnapshot() {
