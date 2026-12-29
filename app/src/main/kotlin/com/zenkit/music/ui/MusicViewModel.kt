@@ -300,20 +300,25 @@ class MusicViewModel(
 
     fun setCustomCover(albumId: Long, uri: Uri) {
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { coverStore.saveFromUri(albumId, uri) }
-            if (saved) {
-                AlbumArtCache.invalidate(albumId)
-                _customCoverAlbumIds.value = coverStore.customAlbumIds()
+            val ids = withContext(Dispatchers.IO) {
+                if (coverStore.saveFromUri(albumId, uri)) coverStore.customAlbumIds() else null
             }
-            _coverNotice.value = if (saved) CoverNotice.SAVED else CoverNotice.FAILED
+            if (ids != null) {
+                AlbumArtCache.invalidate(albumId)
+                _customCoverAlbumIds.value = ids
+            }
+            _coverNotice.value = if (ids != null) CoverNotice.SAVED else CoverNotice.FAILED
         }
     }
 
     fun clearCustomCover(albumId: Long) {
         viewModelScope.launch {
-            val removed = withContext(Dispatchers.IO) { coverStore.remove(albumId) }
+            val (removed, ids) = withContext(Dispatchers.IO) {
+                val deleted = coverStore.remove(albumId)
+                deleted to coverStore.customAlbumIds()
+            }
             AlbumArtCache.invalidate(albumId)
-            _customCoverAlbumIds.value = coverStore.customAlbumIds()
+            _customCoverAlbumIds.value = ids
             if (removed) _coverNotice.value = CoverNotice.RESET
         }
     }

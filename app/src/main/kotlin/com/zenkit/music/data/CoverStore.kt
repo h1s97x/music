@@ -58,8 +58,9 @@ class CoverStore(private val context: Context) {
             dir.mkdirs()
             val tmp = File(dir, file.name + ".tmp")
             FileOutputStream(tmp).use { out -> scaled.compress(Bitmap.CompressFormat.JPEG, 90, out) }
-            if (file.exists()) file.delete()
-            tmp.renameTo(file)
+            // POSIX rename replaces the target atomically, so an interrupted save never leaves the
+            // album without a cover. Only fall back to delete + retry when the file system refuses.
+            tmp.renameTo(file) || (file.delete() && tmp.renameTo(file))
         }.getOrDefault(false)
         scaled.recycle()
         return saved
