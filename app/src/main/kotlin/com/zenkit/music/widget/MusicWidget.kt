@@ -50,7 +50,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
 }
 
 private fun PlaybackConnection.withController(block: (MediaController) -> Unit) {
-    controllerOrNull()?.let(block) ?: addReadyListener { controllerOrNull()?.let(block) }
+    controllerOrNull()?.let(block) ?: addReadyListener { controller -> controller?.let(block) }
 }
 
 /** Builds the widget RemoteViews and resolves track art / theme colors. */

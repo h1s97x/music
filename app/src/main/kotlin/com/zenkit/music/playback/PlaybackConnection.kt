@@ -112,15 +112,18 @@ class PlaybackConnection(context: Context) {
     @Volatile
     private var controller: MediaController? = null
 
-    fun addReadyListener(listener: () -> Unit) {
+    /** Invoked on the main thread once binding settles; null means the service could not be bound. */
+    fun addReadyListener(listener: (MediaController?) -> Unit) {
         future.addListener(
             {
-                try {
-                    controller = future.get()
-                    listener()
+                val ready = try {
+                    future.get()
                 } catch (_: Exception) {
-                    // Binding failed; the listener is not invoked and callers treat the controller as unavailable.
+                    // Binding failed or was released; listeners still run with null so callers never hang.
+                    null
                 }
+                controller = ready
+                listener(ready)
             },
             androidx.core.content.ContextCompat.getMainExecutor(appContext),
         )

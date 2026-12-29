@@ -452,8 +452,9 @@ class MusicViewModel(
     private suspend fun awaitController(): MediaController? {
         connection.controllerOrNull()?.let { return it }
         return suspendCancellableCoroutine { continuation ->
-            connection.addReadyListener {
-                if (continuation.isActive) continuation.resume(connection.controllerOrNull())
+            connection.addReadyListener { controller ->
+                // Resumes with null when binding failed so the coroutine finishes instead of leaking.
+                if (continuation.isActive) continuation.resume(controller)
             }
         }
     }
