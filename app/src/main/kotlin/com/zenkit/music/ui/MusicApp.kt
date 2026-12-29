@@ -4,6 +4,7 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -26,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +50,8 @@ fun MusicApp(viewModel: MusicViewModel) {
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val customCoverAlbumIds by viewModel.customCoverAlbumIds.collectAsStateWithLifecycle()
+    val coverNotice by viewModel.coverNotice.collectAsStateWithLifecycle()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -53,6 +59,14 @@ fun MusicApp(viewModel: MusicViewModel) {
     val lyricsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) viewModel.importLyrics(uri) }
+    var pendingCoverAlbumId by remember { mutableStateOf<Long?>(null) }
+    val coverLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val albumId = pendingCoverAlbumId
+        pendingCoverAlbumId = null
+        if (uri != null && albumId != null) viewModel.setCustomCover(albumId, uri)
+    }
 
     val context = LocalContext.current
     val lyricsNoticeText = when (lyrics.notice) {
@@ -66,6 +80,18 @@ fun MusicApp(viewModel: MusicViewModel) {
         if (lyricsNoticeText != null) {
             Toast.makeText(context, lyricsNoticeText, Toast.LENGTH_SHORT).show()
             viewModel.consumeLyricsNotice()
+        }
+    }
+    val coverNoticeText = when (coverNotice) {
+        CoverNotice.SAVED -> stringResource(R.string.cover_notice_saved)
+        CoverNotice.FAILED -> stringResource(R.string.cover_notice_failed)
+        CoverNotice.RESET -> stringResource(R.string.cover_notice_reset)
+        null -> null
+    }
+    LaunchedEffect(coverNotice) {
+        if (coverNoticeText != null) {
+            Toast.makeText(context, coverNoticeText, Toast.LENGTH_SHORT).show()
+            viewModel.consumeCoverNotice()
         }
     }
 
@@ -220,6 +246,7 @@ fun MusicApp(viewModel: MusicViewModel) {
                 state = playback,
                 positionMs = positionMs,
                 lyrics = lyrics,
+                customCoverAlbumIds = customCoverAlbumIds,
                 onClose = viewModel::closePlayer,
                 onTogglePlay = viewModel::togglePlayPause,
                 onNext = viewModel::next,
@@ -232,6 +259,11 @@ fun MusicApp(viewModel: MusicViewModel) {
                 onSetEqualizer = viewModel::setEqualizer,
                 onImportLyrics = { lyricsLauncher.launch(arrayOf("*/*")) },
                 onClearLyrics = viewModel::clearLyrics,
+                onRequestCoverPick = { albumId ->
+                    pendingCoverAlbumId = albumId
+                    coverLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onResetCover = viewModel::clearCustomCover,
             )
         }
 

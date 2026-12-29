@@ -86,6 +86,7 @@ fun NowPlayingScreen(
     state: PlaybackUiState,
     positionMs: Long,
     lyrics: LyricsUiState,
+    customCoverAlbumIds: Set<Long>,
     onClose: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
@@ -98,6 +99,8 @@ fun NowPlayingScreen(
     onSetEqualizer: (EqualizerSettings) -> Unit,
     onImportLyrics: () -> Unit,
     onClearLyrics: () -> Unit,
+    onRequestCoverPick: (Long) -> Unit,
+    onResetCover: (Long) -> Unit,
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
@@ -105,6 +108,7 @@ fun NowPlayingScreen(
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showCoverSheet by remember { mutableStateOf(false) }
     val duration = state.durationOrTrack
     val targetFraction = (dragFraction ?: TimeFormat.progress(positionMs, duration)).coerceIn(0f, 1f)
     // Glide between 250 ms position ticks while playing; follow the finger 1:1 while dragging.
@@ -229,6 +233,18 @@ fun NowPlayingScreen(
                                         .clip(artShape),
                                 ) {
                                     AlbumArt(albumId = albumId, size = artSize, corner = 30.dp, shimmer = true)
+                                    if (albumId > 0L) {
+                                        RoundIconButton(
+                                            glyph = MusicGlyph.Image,
+                                            contentDescription = stringResource(R.string.cover_change),
+                                            onClick = { showCoverSheet = true },
+                                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                                            size = 36.dp,
+                                            iconSize = 18.dp,
+                                            tint = scheme.onSurface,
+                                            background = scheme.surface.copy(alpha = 0.86f),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -431,6 +447,14 @@ fun NowPlayingScreen(
                 settings = state.equalizer,
                 onChange = onSetEqualizer,
                 onDismiss = { showEqualizerSheet = false },
+            )
+        }
+        if (showCoverSheet) {
+            CoverSheet(
+                hasCustom = track.albumId in customCoverAlbumIds,
+                onPick = { onRequestCoverPick(track.albumId) },
+                onReset = { onResetCover(track.albumId) },
+                onDismiss = { showCoverSheet = false },
             )
         }
     }

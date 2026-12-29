@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.zenkit.music.MusicApplication
+import com.zenkit.music.data.CoverStore
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MusicRepository
 import com.zenkit.music.data.PlaylistPreferences
@@ -36,6 +37,7 @@ import com.zenkit.music.playback.MediaItemMapper
 import com.zenkit.music.playback.PlaybackCommand
 import com.zenkit.music.playback.PlaybackConnection
 import com.zenkit.music.playback.PlaybackHub
+import com.zenkit.music.ui.components.AlbumArtCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -78,6 +80,8 @@ data class LibraryUiState(
 
 enum class LyricsNotice { IMPORTED, IMPORT_EMPTY, IMPORT_FAILED, REMOVED }
 
+enum class CoverNotice { SAVED, FAILED, RESET }
+
 data class LyricsUiState(
     val trackId: Long? = null,
     val lyrics: Lyrics? = null,
@@ -93,6 +97,7 @@ class MusicViewModel(
     private val connection: PlaybackConnection,
     private val playlistPreferences: PlaylistPreferences,
     private val lyricsStore: LyricsStore,
+    private val coverStore: CoverStore,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(LibraryUiState())
@@ -110,6 +115,11 @@ class MusicViewModel(
     val lyrics: StateFlow<LyricsUiState> = _lyrics.asStateFlow()
     private var lyricsTrackId: Long? = null
     private var lyricsLoadJob: Job? = null
+
+    private val _customCoverAlbumIds = MutableStateFlow(coverStore.customAlbumIds())
+    val customCoverAlbumIds: StateFlow<Set<Long>> = _customCoverAlbumIds.asStateFlow()
+    private val _coverNotice = MutableStateFlow<CoverNotice?>(null)
+    val coverNotice: StateFlow<CoverNotice?> = _coverNotice.asStateFlow()
 
     /** While set, the 250ms tick loop keeps the optimistic seek target instead of reading the controller. */
     private var seekGuardUntilMs = 0L
@@ -286,6 +296,32 @@ class MusicViewModel(
         _lyrics.update { if (it.notice != null) it.copy(notice = null) else it }
     }
 
+    // ---- Custom covers ----
+
+    fun setCustomCover(albumId: Long, uri: Uri) {
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { coverStore.saveFromUri(albumId, uri) }
+            if (saved) {
+                AlbumArtCache.invalidate(albumId)
+                _customCoverAlbumIds.value = coverStore.customAlbumIds()
+            }
+            _coverNotice.value = if (saved) CoverNotice.SAVED else CoverNotice.FAILED
+        }
+    }
+
+    fun clearCustomCover(albumId: Long) {
+        viewModelScope.launch {
+            val removed = withContext(Dispatchers.IO) { coverStore.remove(albumId) }
+            AlbumArtCache.invalidate(albumId)
+            _customCoverAlbumIds.value = coverStore.customAlbumIds()
+            if (removed) _coverNotice.value = CoverNotice.RESET
+        }
+    }
+
+    fun consumeCoverNotice() {
+        _coverNotice.value = null
+    }
+
     private fun loadLyrics(trackId: Long?, path: String?) {
         lyricsLoadJob?.cancel()
         lyricsLoadJob = null
@@ -430,6 +466,7 @@ class MusicViewModel(
                     connection = app.container.playbackConnection,
                     playlistPreferences = app.container.playlistPreferences,
                     lyricsStore = app.container.lyricsStore,
+                    coverStore = app.container.coverStore,
                 )
             }
         }

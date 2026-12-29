@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -37,25 +38,45 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.zenkit.music.data.CoverStore
 import com.zenkit.music.domain.format.ArtworkTones
 import com.zenkit.music.ui.theme.MusicDesign
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
-/** Small in-memory cache for MediaStore album thumbnails (no disk writes, no network). */
+/** Small in-memory cache for album covers: user-picked covers first, then MediaStore thumbnails. */
 object AlbumArtCache {
     private val cache = LruCache<Long, Bitmap>(48)
     private val missing = HashSet<Long>()
+    private val _revision = MutableStateFlow(0)
+
+    /** Bumped whenever a custom cover is set or removed so Compose readers reload the album. */
+    val revision: StateFlow<Int> = _revision.asStateFlow()
 
     fun cached(albumId: Long): Bitmap? = cache.get(albumId)
 
     fun isMissing(albumId: Long): Boolean = albumId <= 0L || synchronized(missing) { albumId in missing }
 
+    fun invalidate(albumId: Long) {
+        cache.remove(albumId)
+        synchronized(missing) { missing.remove(albumId) }
+        _revision.value += 1
+    }
+
     fun load(context: Context, albumId: Long): Bitmap? {
         if (albumId <= 0L) return null
         cache.get(albumId)?.let { return it }
+        val app = context.applicationContext
+        val custom = CoverStore(app).load(albumId)
+        if (custom != null) {
+            cache.put(albumId, custom)
+            return custom
+        }
         if (isMissing(albumId)) return null
-        val bitmap = decode(context, albumId)
+        val bitmap = decode(app, albumId)
         if (bitmap != null) cache.put(albumId, bitmap) else synchronized(missing) { missing.add(albumId) }
         return bitmap
     }
@@ -95,8 +116,13 @@ private fun initialArtState(albumId: Long): ArtLoadState {
 @Composable
 private fun rememberAlbumArt(albumId: Long): ArtLoadState {
     val context = LocalContext.current
-    val state by produceState(initialValue = initialArtState(albumId), key1 = albumId) {
-        if (value is ArtLoadState.Ready) return@produceState
+    val revision by AlbumArtCache.revision.collectAsState()
+    val state by produceState(initialValue = initialArtState(albumId), key1 = albumId, key2 = revision) {
+        if (revision == 0 && value is ArtLoadState.Ready) return@produceState
+        AlbumArtCache.cached(albumId)?.let {
+            value = ArtLoadState.Ready(it.asImageBitmap())
+            return@produceState
+        }
         val bitmap = if (AlbumArtCache.isMissing(albumId)) {
             null
         } else {
