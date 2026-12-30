@@ -81,6 +81,18 @@ object PlaybackQueue {
     }
 
     /**
+     * Reshuffles everything after the current entry while keeping it first, used when a shuffled
+     * REPEAT_ALL cycle wraps around: the track that just started stays at the head and the rest
+     * get a fresh order for the new cycle. The cursor is reset to 0.
+     */
+    fun reshuffleUpcoming(state: QueueState, random: Random = Random()): QueueState {
+        if (state.size <= 1) return state.copy(cursor = 0)
+        val rest = state.order.drop(1).toMutableList()
+        java.util.Collections.shuffle(rest, random)
+        return state.copy(order = listOf(state.order.first()) + rest, cursor = 0)
+    }
+
+    /**
      * Moves to the next track. [auto] is true when the current track finished on its own
      * (so REPEAT_ONE replays it), false for an explicit skip.
      */

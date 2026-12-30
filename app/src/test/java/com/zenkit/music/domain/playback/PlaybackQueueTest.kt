@@ -410,4 +410,38 @@ class PlaybackQueueTest {
         assertEquals(state, PlaybackQueue.removeAt(state, 2))
         assertEquals(PlaybackQueue.empty(), PlaybackQueue.removeAt(PlaybackQueue.empty(), 0))
     }
+
+    @Test
+    fun reshuffleUpcomingKeepsHeadAndResetsCursor() {
+        val state = QueueState(order = listOf(2, 0, 1, 3), cursor = 0, shuffle = true)
+        val reshuffled = PlaybackQueue.reshuffleUpcoming(state, Random(11L))
+        assertEquals(2, reshuffled.order.first())
+        assertEquals(0, reshuffled.cursor)
+        assertEquals((0 until 4).toSet(), reshuffled.order.toSet())
+        assertEquals(4, reshuffled.order.size)
+        assertTrue(reshuffled.shuffle)
+    }
+
+    @Test
+    fun reshuffleUpcomingOnlyReordersTheTail() {
+        val state = QueueState(order = listOf(1, 0, 2, 3, 4), cursor = 0, shuffle = true)
+        val reshuffled = PlaybackQueue.reshuffleUpcoming(state, Random(3L))
+        assertEquals(1, reshuffled.order.first())
+        assertEquals(state.order.drop(1).toSet(), reshuffled.order.drop(1).toSet())
+    }
+
+    @Test
+    fun reshuffleUpcomingWithSingleEntryIsNoOp() {
+        val state = QueueState(order = listOf(0), cursor = 0, shuffle = true)
+        val reshuffled = PlaybackQueue.reshuffleUpcoming(state, Random(1L))
+        assertEquals(listOf(0), reshuffled.order)
+        assertEquals(0, reshuffled.cursor)
+    }
+
+    @Test
+    fun reshuffleUpcomingWithEmptyQueueStaysEmpty() {
+        val reshuffled = PlaybackQueue.reshuffleUpcoming(PlaybackQueue.empty(shuffle = true), Random(1L))
+        assertTrue(reshuffled.isEmpty)
+        assertEquals(0, reshuffled.cursor)
+    }
 }

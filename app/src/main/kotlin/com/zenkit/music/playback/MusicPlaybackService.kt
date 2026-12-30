@@ -28,6 +28,7 @@ import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackQueue
 import com.zenkit.music.domain.playback.PlaybackSnapshot
 import com.zenkit.music.domain.playback.PlaybackUiState
+import com.zenkit.music.domain.playback.QueueOrderSync
 import com.zenkit.music.domain.playback.QueueState
 import com.zenkit.music.domain.playback.QueueTransition
 import com.zenkit.music.domain.playback.RepeatMode
@@ -42,6 +43,12 @@ import android.media.audiofx.Equalizer as SystemEqualizer
 /**
  * Media3 MediaSessionService: owns ExoPlayer, keeps playback alive in the background
  * and lets the notification / MediaController drive the domain queue engine.
+ *
+ * Gapless playback: the ExoPlayer playlist is kept in *play order* (physical index == queue
+ * cursor), so ExoPlayer advances between tracks on its own without a pause. [PlaybackQueue]
+ * remains the single source of truth for ordering; every reorder is mirrored into the player
+ * with [QueueOrderSync] moves. The only time playback is held at a track boundary is the
+ * "finish current track" sleep timer, which temporarily enables pause-at-end and REPEAT_OFF.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
 class MusicPlaybackService : MediaSessionService() {
@@ -56,8 +63,8 @@ class MusicPlaybackService : MediaSessionService() {
     private var equalizerSettings: EqualizerSettings = EqualizerSettings()
     private var systemEqualizer: SystemEqualizer? = null
     private var equalizerSessionId: Int = 0
-    private var restoring = false
     private var mutatingQueue = false
+    private var pauseAtEndApplied = false
     private val random = Random()
     private val handler = Handler(Looper.getMainLooper())
     private val saveTicker = object : Runnable {
@@ -89,6 +96,9 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
+    /** Reshuffles the upcoming tracks after a shuffled REPEAT_ALL wrap, off the listener callback. */
+    private val wrapReshuffleRunnable = Runnable { reshuffleAfterWrap() }
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             publish()
@@ -103,28 +113,28 @@ class MusicPlaybackService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
-            if (playbackState == Player.STATE_ENDED && !restoring) {
-                if (!consumeEndOfTrackSleepTimer()) skipNext(auto = true, forcePlay = true)
+            // STATE_ENDED only happens with REPEAT_OFF (or the sleep timer forcing it) on the last
+            // track. The "finish current track" timer consumes the end here; otherwise stay paused.
+            if (playbackState == Player.STATE_ENDED && sleepTimer.endOfTrack) {
+                consumeEndOfTrackSleepTimer()
             }
             publish()
         }
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            // pauseAtEndOfMediaItems pauses at the end of a non-final item with this reason instead of STATE_ENDED.
-            // Ignore the same reason when it fires at position 0 while leaving STATE_ENDED after our own transition.
-            val exo = player
-            val atRealEnd = exo != null &&
-                exo.playbackState == Player.STATE_READY &&
-                exo.duration > 0L && exo.duration != C.TIME_UNSET &&
-                exo.currentPosition >= exo.duration - END_TOLERANCE_MS
-            if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && atRealEnd && !restoring) {
-                if (!consumeEndOfTrackSleepTimer()) skipNext(auto = true, forcePlay = true)
+            // pause-at-end is only enabled while the "finish current track" timer is armed, so this
+            // reason marks the timer's track boundary rather than a normal gapless advance.
+            if (!playWhenReady &&
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
+                sleepTimer.endOfTrack
+            ) {
+                consumeEndOfTrackSleepTimer()
             }
             publish()
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (!restoring && !mutatingQueue) syncCursorFromPlayer()
+            if (!mutatingQueue) syncCursorFromPlayer()
             publish()
             saveSnapshot()
         }
@@ -134,13 +144,25 @@ class MusicPlaybackService : MediaSessionService() {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (!restoring && !mutatingQueue) syncCursorFromPlayer()
+            if (!mutatingQueue) {
+                syncCursorFromPlayer()
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION &&
+                    queue.shuffle &&
+                    queue.repeatMode == RepeatMode.ALL &&
+                    queue.size > 1 &&
+                    oldPosition.mediaItemIndex == queue.size - 1 &&
+                    newPosition.mediaItemIndex == 0
+                ) {
+                    handler.removeCallbacks(wrapReshuffleRunnable)
+                    handler.post(wrapReshuffleRunnable)
+                }
+            }
             publish()
             saveSnapshot()
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            if (!restoring && !mutatingQueue && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+            if (!mutatingQueue && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 rebuildQueueFromPlayer()
             }
             publish()
@@ -166,13 +188,12 @@ class MusicPlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
-        exo.setPauseAtEndOfMediaItems(true)
         exo.addListener(playerListener)
         player = exo
 
         val forwarding = object : ForwardingPlayer(exo) {
-            override fun seekToNext() = skipNext(auto = false, forcePlay = true)
-            override fun seekToNextMediaItem() = skipNext(auto = false, forcePlay = true)
+            override fun seekToNext() = skipNext(forcePlay = true)
+            override fun seekToNextMediaItem() = skipNext(forcePlay = true)
             override fun seekToPrevious() = skipPrevious()
             override fun seekToPreviousMediaItem() = skipPrevious()
             override fun setRepeatMode(repeatMode: Int) = updateRepeatMode(repeatMode)
@@ -237,34 +258,66 @@ class MusicPlaybackService : MediaSessionService() {
             is PlaybackCommand.SetEqualizer -> applyEqualizer(command.settings)
             is PlaybackCommand.MoveQueueItem -> moveQueueItem(command.fromOrderPosition, command.toOrderPosition)
             is PlaybackCommand.RemoveQueueItem -> removeQueueItem(command.orderPosition)
+            is PlaybackCommand.PlayTracks -> playTracks(command.tracks, command.startIndex)
+            is PlaybackCommand.SwitchQueue -> switchQueue(command.snapshot)
         }
     }
 
-    /** Reorders the play order only; media items stay in place and later skips follow [queue]. */
+    /** Restores a saved queue, keeping the current play / pause state and leaving timer / equalizer untouched. */
+    private fun switchQueue(snapshot: PlaybackSnapshot) {
+        val exo = player ?: return
+        if (snapshot.tracks.isEmpty()) return
+        installQueue(snapshot, play = exo.isPlaying)
+    }
+
+    /** Starts a fresh library selection, honouring the current shuffle / repeat preferences. */
+    private fun playTracks(tracks: List<Track>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        val state = PlaybackQueue.create(tracks.size, startIndex, queue.shuffle, queue.repeatMode, random)
+        installQueue(
+            PlaybackSnapshot(
+                tracks = tracks,
+                order = state.order,
+                cursor = state.cursor,
+                positionMs = 0L,
+                repeatMode = state.repeatMode,
+                shuffle = state.shuffle,
+            ),
+            play = true,
+        )
+    }
+
+    /** Reorders the play order and mirrors it into the player so the current track keeps playing. */
     private fun moveQueueItem(fromOrderPosition: Int, toOrderPosition: Int) {
         val next = PlaybackQueue.move(queue, fromOrderPosition, toOrderPosition)
         if (next == queue) return
+        val oldOrder = queue.order
+        mutatingQueue = true
+        try {
+            applyOrder(oldOrder, next.order)
+        } finally {
+            mutatingQueue = false
+        }
         queue = next
         publish()
         saveSnapshot()
     }
 
-    /** Removes an entry from both the play order and the ExoPlayer playlist. */
+    /** Removes an entry from both the play order and the ExoPlayer playlist (physical index == position). */
     private fun removeQueueItem(orderPosition: Int) {
         val exo = player ?: return
         if (orderPosition !in 0 until queue.size) return
         if (exo.mediaItemCount != queue.size) return
-        val removedMediaIndex = queue.order[orderPosition]
         val removedCurrent = orderPosition == queue.cursor
         val wasPlaying = exo.isPlaying
         mutatingQueue = true
         try {
-            exo.removeMediaItem(removedMediaIndex)
+            exo.removeMediaItem(orderPosition)
             queue = PlaybackQueue.removeAt(queue, orderPosition)
             if (queue.isEmpty) {
                 exo.stop()
             } else if (removedCurrent) {
-                val target = (queue.currentIndex ?: 0).coerceIn(0, exo.mediaItemCount - 1)
+                val target = queue.cursor.coerceIn(0, exo.mediaItemCount - 1)
                 exo.seekTo(target, 0L)
                 if (wasPlaying) {
                     exo.prepare()
@@ -325,6 +378,7 @@ class MusicPlaybackService : MediaSessionService() {
         handler.removeCallbacks(sleepTimerTicker)
         if (sleepTimer.isActive) handler.postDelayed(sleepTimerTicker, SLEEP_TIMER_TICK_MS)
         applySleepVolume(sleepTimer.remainingMs(SystemClock.elapsedRealtime()))
+        applySleepPlayerFlags()
         if (sleepTimer.isExpired(SystemClock.elapsedRealtime())) pauseForSleepTimer()
         publish()
     }
@@ -340,6 +394,33 @@ class MusicPlaybackService : MediaSessionService() {
         if (exo.volume != target) exo.volume = target
     }
 
+    /**
+     * Keeps the player's boundary behaviour in sync with the sleep timer. Normally ExoPlayer
+     * advances gaplessly; only the "finish current track" timer holds playback at the end of the
+     * current item (pause-at-end + REPEAT_OFF so it neither loops nor wraps).
+     */
+    private fun applySleepPlayerFlags() {
+        val exo = player ?: return
+        val holdAtEnd = sleepTimer.endOfTrack
+        if (pauseAtEndApplied != holdAtEnd) {
+            exo.setPauseAtEndOfMediaItems(holdAtEnd)
+            pauseAtEndApplied = holdAtEnd
+        }
+        applyExoRepeatMode()
+    }
+
+    /** Mirrors the domain repeat mode into ExoPlayer, forcing REPEAT_OFF while the end-of-track timer is armed. */
+    private fun applyExoRepeatMode() {
+        val exo = player ?: return
+        val mode = when {
+            sleepTimer.endOfTrack -> Player.REPEAT_MODE_OFF
+            queue.repeatMode == RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+            queue.repeatMode == RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            else -> Player.REPEAT_MODE_OFF
+        }
+        if (exo.repeatMode != mode) exo.repeatMode = mode
+    }
+
     /** Stops playback once the sleep timer fires and returns the timer row to the idle state. */
     private fun pauseForSleepTimer() {
         sleepTimer = SleepTimer.clear()
@@ -347,12 +428,13 @@ class MusicPlaybackService : MediaSessionService() {
         applySleepVolume(null)
         val exo = player
         if (exo != null && exo.isPlaying) exo.pause()
+        applySleepPlayerFlags()
         publish()
         saveSnapshot()
     }
 
     /**
-     * Handles the "finish current track" timer before normal auto-advance.
+     * Handles the "finish current track" timer at the track boundary.
      * Returns true when the timer consumed the track end and playback was paused.
      */
     private fun consumeEndOfTrackSleepTimer(): Boolean {
@@ -362,6 +444,7 @@ class MusicPlaybackService : MediaSessionService() {
         applySleepVolume(null)
         val exo = player
         if (exo != null && exo.isPlaying) exo.pause()
+        applySleepPlayerFlags()
         publish()
         saveSnapshot()
         return true
@@ -374,22 +457,31 @@ class MusicPlaybackService : MediaSessionService() {
             else -> RepeatMode.ALL
         }
         queue = PlaybackQueue.setRepeatMode(queue, mode)
+        applyExoRepeatMode()
         publish()
         saveSnapshot()
     }
 
     private fun updateShuffle(enabled: Boolean) {
         if (enabled != queue.shuffle) {
-            queue = PlaybackQueue.toggleShuffle(queue, random)
+            val oldOrder = queue.order
+            val next = PlaybackQueue.toggleShuffle(queue, random)
+            mutatingQueue = true
+            try {
+                applyOrder(oldOrder, next.order)
+            } finally {
+                mutatingQueue = false
+            }
+            queue = next
         }
         publish()
         saveSnapshot()
     }
 
-    private fun skipNext(auto: Boolean, forcePlay: Boolean) {
+    private fun skipNext(forcePlay: Boolean) {
         val exo = player ?: return
         if (exo.mediaItemCount == 0) return
-        applyTransition(PlaybackQueue.next(queue, auto, random), forcePlay = forcePlay)
+        applyTransition(PlaybackQueue.next(queue, auto = false, random = random), forcePlay = forcePlay)
     }
 
     private fun skipPrevious() {
@@ -406,16 +498,26 @@ class MusicPlaybackService : MediaSessionService() {
 
     private fun applyTransition(transition: QueueTransition, forcePlay: Boolean) {
         val exo = player ?: return
-        queue = transition.state
+        val oldOrder = queue.order
+        val next = transition.state
+        if (next.order != oldOrder) {
+            mutatingQueue = true
+            try {
+                applyOrder(oldOrder, next.order)
+            } finally {
+                mutatingQueue = false
+            }
+        }
+        queue = next
         if (transition.ended) {
             if (exo.isPlaying) exo.pause()
             publish()
             saveSnapshot()
             return
         }
-        val target = transition.targetIndex ?: return
-        val safeTarget = target.coerceIn(0, (exo.mediaItemCount - 1).coerceAtLeast(0))
-        exo.seekTo(safeTarget, 0L)
+        // The physical playlist is in play order, so the target is the queue cursor itself.
+        val target = next.cursor.coerceIn(0, (exo.mediaItemCount - 1).coerceAtLeast(0))
+        exo.seekTo(target, 0L)
         if (forcePlay) {
             exo.prepare()
             exo.play()
@@ -424,6 +526,32 @@ class MusicPlaybackService : MediaSessionService() {
         saveSnapshot()
     }
 
+    /**
+     * Reshuffles the tracks after the head once a shuffled REPEAT_ALL cycle wraps to index 0.
+     * Runs off the listener callback so the player is not mutated while it dispatches events.
+     */
+    private fun reshuffleAfterWrap() {
+        val exo = player ?: return
+        if (!queue.shuffle || queue.repeatMode != RepeatMode.ALL || queue.size <= 1) return
+        if (exo.mediaItemCount != queue.size || exo.currentMediaItemIndex != 0 || queue.cursor != 0) return
+        val oldOrder = queue.order
+        val reshuffled = PlaybackQueue.reshuffleUpcoming(queue, random)
+        if (reshuffled.order == oldOrder) return
+        mutatingQueue = true
+        try {
+            applyOrder(oldOrder, reshuffled.order)
+        } finally {
+            mutatingQueue = false
+        }
+        queue = reshuffled
+        publish()
+        saveSnapshot()
+    }
+
+    /**
+     * Safety net for an external playlist replacement (the app itself always goes through
+     * [installQueue]). Such a playlist arrives in natural order, so adopt it as the play order.
+     */
     private fun rebuildQueueFromPlayer() {
         val exo = player ?: return
         val size = exo.mediaItemCount
@@ -432,22 +560,40 @@ class MusicPlaybackService : MediaSessionService() {
             return
         }
         val playerIndex = exo.currentMediaItemIndex.coerceIn(0, size - 1)
-        queue = PlaybackQueue.create(
-            size = size,
-            startIndex = playerIndex,
-            shuffle = queue.shuffle,
+        queue = QueueState(
+            order = (0 until size).toList(),
+            cursor = playerIndex,
             repeatMode = queue.repeatMode,
-            random = random,
+            shuffle = false,
         )
+        applyExoRepeatMode()
     }
 
     private fun syncCursorFromPlayer() {
         val exo = player ?: return
         if (queue.isEmpty || exo.mediaItemCount != queue.size) return
-        val position = queue.order.indexOf(exo.currentMediaItemIndex)
-        if (position >= 0 && position != queue.cursor) {
-            queue = queue.copy(cursor = position)
+        val index = exo.currentMediaItemIndex.coerceIn(0, queue.size - 1)
+        if (index != queue.cursor) queue = queue.copy(cursor = index)
+    }
+
+    /** Applies play-order moves to the physical playlist; the caller must hold [mutatingQueue]. */
+    private fun applyOrder(currentOrder: List<Int>, targetOrder: List<Int>) {
+        val exo = player ?: return
+        val moves = QueueOrderSync.moves(currentOrder, targetOrder) ?: return
+        for (move in moves) exo.moveMediaItem(move.from, move.to)
+    }
+
+    /** Reconstructs the natural-order track list from the play-order physical playlist. */
+    private fun tracksInNaturalOrder(exo: ExoPlayer): List<Track> {
+        val size = exo.mediaItemCount
+        val physical = List(size) { MediaItemMapper.fromMediaItem(exo.getMediaItemAt(it)) }
+        if (queue.size != size) return physical
+        val natural = MutableList<Track?>(size) { null }
+        for (position in 0 until size) {
+            val naturalIndex = queue.order.getOrNull(position) ?: continue
+            if (naturalIndex in 0 until size) natural[naturalIndex] = physical[position]
         }
+        return List(size) { natural[it] ?: physical[it] }
     }
 
     private fun publish() {
@@ -460,8 +606,7 @@ class MusicPlaybackService : MediaSessionService() {
             return
         }
         val size = exo.mediaItemCount
-        val tracks = ArrayList<Track>(size)
-        for (i in 0 until size) tracks += MediaItemMapper.fromMediaItem(exo.getMediaItemAt(i))
+        val tracks = tracksInNaturalOrder(exo)
         val currentIndex = queue.currentIndex ?: exo.currentMediaItemIndex.takeIf { it in 0 until size }
         val duration = exo.duration.takeIf { it > 0L && it != C.TIME_UNSET }
             ?: tracks.getOrNull(currentIndex ?: -1)?.durationMs
@@ -503,7 +648,7 @@ class MusicPlaybackService : MediaSessionService() {
             return
         }
         if (queue.size != size) return
-        val tracks = (0 until size).map { MediaItemMapper.fromMediaItem(exo.getMediaItemAt(it)) }
+        val tracks = tracksInNaturalOrder(exo)
         val position = if (exo.playbackState == Player.STATE_ENDED) 0L else clampPosition(exo, exo.currentPosition.coerceAtLeast(0L))
         prefs.save(
             PlaybackSnapshot(
@@ -518,35 +663,47 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     private fun restoreSnapshot() {
-        val exo = player ?: return
         val snapshot = prefs.load()
         if (snapshot.tracks.isEmpty()) return
-        restoring = true
-        try {
-            exo.setMediaItems(snapshot.tracks.map(MediaItemMapper::toMediaItem))
-            val sanitized = PlaybackQueue.sanitize(
-                size = snapshot.tracks.size,
-                order = snapshot.order,
-                cursor = snapshot.cursor,
-                repeatMode = snapshot.repeatMode,
-                shuffle = snapshot.shuffle,
-            )
-            val playerIndex = sanitized.currentIndex ?: 0
-            // Seeking to (or past) the exact item duration spills into the next item, so keep a small margin.
-            val trackDuration = snapshot.tracks.getOrNull(playerIndex)?.durationMs ?: 0L
-            val restorePosition = if (trackDuration > 0L) {
-                snapshot.positionMs.coerceIn(0L, (trackDuration - END_TOLERANCE_MS).coerceAtLeast(0L))
-            } else {
-                snapshot.positionMs.coerceAtLeast(0L)
-            }
-            queue = sanitized
-            exo.seekTo(playerIndex, restorePosition)
-            exo.prepare()
-            syncCursorFromPlayer()
-        } finally {
-            restoring = false
+        installQueue(snapshot, play = false)
+    }
+
+    /**
+     * Loads a full queue snapshot into the player in play order and seeks to the saved track /
+     * position. Shared by cold-start restore (paused) and queue switching (keeps play state).
+     */
+    private fun installQueue(snapshot: PlaybackSnapshot, play: Boolean) {
+        val exo = player ?: return
+        if (snapshot.tracks.isEmpty()) return
+        val sanitized = PlaybackQueue.sanitize(
+            size = snapshot.tracks.size,
+            order = snapshot.order,
+            cursor = snapshot.cursor,
+            repeatMode = snapshot.repeatMode,
+            shuffle = snapshot.shuffle,
+        )
+        val currentNatural = sanitized.currentIndex ?: 0
+        // Seeking to (or past) the exact item duration spills into the next item, so keep a small margin.
+        val trackDuration = snapshot.tracks.getOrNull(currentNatural)?.durationMs ?: 0L
+        val restorePosition = if (trackDuration > 0L) {
+            snapshot.positionMs.coerceIn(0L, (trackDuration - END_TOLERANCE_MS).coerceAtLeast(0L))
+        } else {
+            snapshot.positionMs.coerceAtLeast(0L)
         }
+        mutatingQueue = true
+        try {
+            queue = sanitized
+            exo.setMediaItems(snapshot.tracks.map(MediaItemMapper::toMediaItem))
+            applyOrder((0 until sanitized.size).toList(), sanitized.order)
+            exo.seekTo(sanitized.cursor, restorePosition)
+            exo.prepare()
+            if (play) exo.play() else exo.pause()
+        } finally {
+            mutatingQueue = false
+        }
+        applySleepPlayerFlags()
         publish()
+        saveSnapshot()
     }
 
     /** Clamps a position inside the current item so saving/restoring never lands exactly on the item boundary. */
