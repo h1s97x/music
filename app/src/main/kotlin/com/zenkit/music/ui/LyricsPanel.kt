@@ -1,5 +1,6 @@
 package com.zenkit.music.ui
 
+import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +44,11 @@ import com.zenkit.music.ui.components.rememberMusicHaptics
 import com.zenkit.music.ui.theme.MusicDesign
 import com.zenkit.music.ui.theme.MusicPillShape
 import com.zenkit.music.ui.theme.MusicSmallShape
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
+
+/** Auto-follow stays off this long after the reader scrolls the lyrics by hand. */
+private const val FOLLOW_PAUSE_MS = 3_000L
 
 /**
  * Lyrics view that occupies the now-playing cover area: empty/loading state, synced scrolling list
@@ -64,12 +71,34 @@ fun LyricsPanel(
     val density = LocalDensity.current
     val activeIndex = if (lyrics != null && lyrics.synced) lyrics.activeLineIndex(positionMs) else -1
     val listState = rememberLazyListState()
+    // A manual scroll wins for a moment: auto-follow waits so the reader can look ahead undisturbed.
+    val followPausedUntilMs = remember { mutableStateOf(0L) }
+    val autoScrolling = remember { mutableStateOf(false) }
+    LaunchedEffect(trackId) { followPausedUntilMs.value = 0L }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .collect { scrolling ->
+                if (scrolling && !autoScrolling.value) {
+                    followPausedUntilMs.value = SystemClock.elapsedRealtime() + FOLLOW_PAUSE_MS
+                }
+            }
+    }
     LaunchedEffect(trackId, lyrics, activeIndex) {
         if (lyrics == null || !lyrics.synced || activeIndex < 0) return@LaunchedEffect
+        while (true) {
+            val remaining = followPausedUntilMs.value - SystemClock.elapsedRealtime()
+            if (remaining <= 0L) break
+            delay(remaining.coerceAtMost(FOLLOW_PAUSE_MS))
+        }
         val viewport = snapshotFlow { listState.layoutInfo.viewportSize.height }.firstOrNull { it > 0 } ?: return@LaunchedEffect
         val lineBias = with(density) { 24.dp.roundToPx() }
         val offset = -(viewport / 2 - lineBias).coerceAtLeast(0)
-        listState.animateScrollToItem(activeIndex, offset)
+        autoScrolling.value = true
+        try {
+            listState.animateScrollToItem(activeIndex, offset)
+        } finally {
+            autoScrolling.value = false
+        }
     }
     when {
         lyrics != null && !lyrics.isEmpty -> Box(modifier) {
