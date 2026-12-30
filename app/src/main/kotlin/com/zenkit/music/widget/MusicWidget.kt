@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.view.View
 import android.widget.RemoteViews
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -14,11 +15,12 @@ import com.zenkit.music.MainActivity
 import com.zenkit.music.MusicApplication
 import com.zenkit.music.R
 import com.zenkit.music.data.CoverStore
+import com.zenkit.music.domain.format.WidgetProgress
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.playback.PlaybackConnection
 import com.zenkit.music.ui.components.AlbumArtCache
 
-/** Home-screen widget that mirrors the current track and exposes play/pause + next controls. */
+/** Home-screen widget that mirrors the current track and exposes previous / play-pause / next controls. */
 class MusicWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -45,12 +47,14 @@ class MusicWidgetProvider : AppWidgetProvider() {
                 }
             }
             ACTION_NEXT -> container.playbackConnection.withController { controller -> controller.seekToNext() }
+            ACTION_PREVIOUS -> container.playbackConnection.withController { controller -> controller.seekToPrevious() }
         }
     }
 
     companion object {
         const val ACTION_TOGGLE = "com.zenkit.music.widget.ACTION_TOGGLE"
         const val ACTION_NEXT = "com.zenkit.music.widget.ACTION_NEXT"
+        const val ACTION_PREVIOUS = "com.zenkit.music.widget.ACTION_PREVIOUS"
     }
 }
 
@@ -69,6 +73,8 @@ object MusicWidget {
         val isPlaying: Boolean,
         val artRevision: Int,
         val nightMode: Int,
+        val positionSec: Long,
+        val durationSec: Long,
     )
 
     private val lastRendered = HashMap<Int, RenderKey>()
@@ -113,7 +119,21 @@ object MusicWidget {
             R.id.widget_toggle,
             context.getString(if (state.isPlaying) R.string.widget_action_pause else R.string.widget_action_play),
         )
+        if (track == null) {
+            views.setViewVisibility(R.id.widget_progress_row, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.widget_progress_row, View.VISIBLE)
+            val duration = state.durationOrTrack
+            views.setProgressBar(
+                R.id.widget_progress,
+                WidgetProgress.MAX,
+                WidgetProgress.progressValue(state.positionMs, duration),
+                false,
+            )
+            views.setTextViewText(R.id.widget_time, WidgetProgress.timeLabel(state.positionMs, duration))
+        }
         views.setOnClickPendingIntent(R.id.widget_root, launchIntent(context))
+        views.setOnClickPendingIntent(R.id.widget_previous, broadcastIntent(context, MusicWidgetProvider.ACTION_PREVIOUS, REQUEST_PREVIOUS))
         views.setOnClickPendingIntent(R.id.widget_toggle, broadcastIntent(context, MusicWidgetProvider.ACTION_TOGGLE, REQUEST_TOGGLE))
         views.setOnClickPendingIntent(R.id.widget_next, broadcastIntent(context, MusicWidgetProvider.ACTION_NEXT, REQUEST_NEXT))
         manager.updateAppWidget(widgetId, views)
@@ -135,6 +155,8 @@ object MusicWidget {
             isPlaying = state.isPlaying,
             artRevision = AlbumArtCache.revision.value,
             nightMode = context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK,
+            positionSec = if (track == null) 0L else state.positionMs.coerceAtLeast(0L) / 1000L,
+            durationSec = if (track == null) 0L else state.durationOrTrack.coerceAtLeast(0L) / 1000L,
         )
     }
 
@@ -178,5 +200,6 @@ object MusicWidget {
     private const val REQUEST_OPEN = 100
     private const val REQUEST_TOGGLE = 101
     private const val REQUEST_NEXT = 102
+    private const val REQUEST_PREVIOUS = 103
     private const val WIDGET_ART_PX = 160
 }

@@ -75,11 +75,27 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
+    /** Refreshes the home-screen widget progress while audio is actually playing. */
+    private val widgetProgressTicker = object : Runnable {
+        override fun run() {
+            val exo = player ?: return
+            if (!exo.isPlaying) return
+            publishWidgetProgress(exo)
+            handler.postDelayed(this, WIDGET_PROGRESS_INTERVAL_MS)
+        }
+    }
+
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             publish()
             handler.removeCallbacks(saveTicker)
-            if (isPlaying) handler.postDelayed(saveTicker, SAVE_INTERVAL_MS) else saveSnapshot()
+            handler.removeCallbacks(widgetProgressTicker)
+            if (isPlaying) {
+                handler.postDelayed(saveTicker, SAVE_INTERVAL_MS)
+                handler.postDelayed(widgetProgressTicker, WIDGET_PROGRESS_INTERVAL_MS)
+            } else {
+                saveSnapshot()
+            }
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
@@ -408,6 +424,15 @@ class MusicPlaybackService : MediaSessionService() {
         MusicWidget.updateAll(this, state)
     }
 
+    /** Sends only the live position to the widget so the hub state is not republished every second. */
+    private fun publishWidgetProgress(exo: ExoPlayer) {
+        val state = hub.state.value
+        if (state.isEmpty) return
+        val duration = exo.duration.takeIf { it > 0L && it != C.TIME_UNSET } ?: state.durationMs
+        val position = if (exo.playbackState == Player.STATE_ENDED) 0L else exo.currentPosition.coerceAtLeast(0L)
+        MusicWidget.updateAll(this, state.copy(positionMs = position, durationMs = duration))
+    }
+
     private fun saveSnapshot() {
         val exo = player ?: return
         val size = exo.mediaItemCount
@@ -472,6 +497,7 @@ class MusicPlaybackService : MediaSessionService() {
     companion object {
         const val CHANNEL_ID = "music_playback"
         private const val SAVE_INTERVAL_MS = 5_000L
+        private const val WIDGET_PROGRESS_INTERVAL_MS = 1_000L
         private const val SLEEP_TIMER_TICK_MS = 1_000L
         private const val RESTART_THRESHOLD_MS = 3_000L
         private const val END_TOLERANCE_MS = 100L
