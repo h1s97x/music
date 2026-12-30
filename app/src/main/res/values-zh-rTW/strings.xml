@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">音樂</string>
+
+    <string name="action_back">返回</string>
+    <string name="action_close">關閉</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">確定</string>
+
+    <string name="header_title">音樂</string>
+    <string name="header_summary">本機音樂 · %1$d 首</string>
+    <string name="action_search">搜尋</string>
+    <string name="action_refresh">重新整理</string>
+    <string name="search_hint">搜尋歌曲、專輯、歌手</string>
+    <string name="search_clear">清除搜尋</string>
+
+    <string name="tab_songs">歌曲</string>
+    <string name="tab_albums">專輯</string>
+    <string name="tab_artists">歌手</string>
+    <string name="tab_folders">資料夾</string>
+
+    <string name="perm_title">需要存取本機音樂</string>
+    <string name="perm_desc">授予媒體權限後，即可掃描並播放本機音訊檔案。應用程式不連網，也不會上傳任何內容。</string>
+    <string name="perm_grant">授予權限</string>
+    <string name="perm_settings">前往系統設定</string>
+    <string name="empty_title">還沒有找到本機音樂</string>
+    <string name="empty_desc">將 MP3、FLAC、WAV 等音訊檔案放入手機儲存空間後，再重新掃描。</string>
+    <string name="empty_rescan">重新掃描</string>
+    <string name="loading_scanning">正在掃描本機音樂…</string>
+    <string name="no_search_result">沒有找到相符的音樂</string>
+
+    <string name="sort_title">排序方式</string>
+    <string name="sort_asc">升冪</string>
+    <string name="sort_desc">降冪</string>
+    <string name="sort_by_title">依標題</string>
+    <string name="sort_by_artist">依歌手</string>
+    <string name="sort_by_album">依專輯</string>
+    <string name="sort_by_duration">依時長</string>
+    <string name="sort_by_date">依新增時間</string>
+    <string name="sort_by_folder">依資料夾</string>
+    <string name="songs_count">共 %1$d 首</string>
+
+    <string name="detail_album">專輯</string>
+    <string name="detail_artist">歌手</string>
+    <string name="detail_folder">資料夾</string>
+    <string name="play_all">播放全部</string>
+    <string name="album_card_meta">%1$s · %2$d 首</string>
+    <string name="album_summary">%1$d 首歌曲 · %2$s</string>
+    <string name="artist_summary">%1$d 首歌曲 · %2$d 張專輯</string>
+    <string name="folder_card_meta">%1$s · %2$d 首</string>
+    <string name="folder_summary">%1$d 首歌曲</string>
+
+    <string name="now_playing">正在播放</string>
+    <string name="queue_title">播放佇列</string>
+    <string name="queue_count">共 %1$d 首</string>
+    <string name="queue_now">正在播放</string>
+    <string name="queue_up_next">接下來播放</string>
+    <string name="mode_repeat_off">循序播放</string>
+    <string name="mode_repeat_all">清單循環</string>
+    <string name="mode_repeat_one">單曲循環</string>
+    <string name="mode_shuffle_on">隨機播放</string>
+    <string name="cd_play">播放</string>
+    <string name="cd_pause">暫停</string>
+    <string name="cd_next">下一首</string>
+    <string name="cd_previous">上一首</string>
+    <string name="cd_shuffle">隨機播放</string>
+    <string name="cd_repeat">循環模式</string>
+    <string name="cd_queue">播放佇列</string>
+
+    <string name="sleep_timer_title">定時關閉</string>
+    <string name="sleep_timer_off">關閉</string>
+    <string name="sleep_timer_minutes">%1$d 分鐘</string>
+    <string name="sleep_timer_end_of_track">播完目前曲目</string>
+    <string name="sleep_timer_remaining">定時 %1$s</string>
+    <string name="sleep_timer_end_of_track_short">定時 · 播完目前</string>
+
+    <string name="equalizer_title">等化器</string>
+    <string name="equalizer_enabled">開啟等化器</string>
+    <string name="equalizer_enabled_short">等化器已開啟</string>
+    <string name="equalizer_disabled_short">等化器已關閉</string>
+    <string name="equalizer_preset_flat">原聲</string>
+    <string name="equalizer_preset_pop">流行</string>
+    <string name="equalizer_preset_rock">搖滾</string>
+    <string name="equalizer_preset_jazz">爵士</string>
+    <string name="equalizer_preset_classical">古典</string>
+    <string name="equalizer_preset_custom">自訂</string>
+    <string name="equalizer_band_label">%1$s</string>
+    <string name="equalizer_band_value">%1$d dB</string>
+    <string name="equalizer_unsupported">目前裝置不支援系統等化器</string>
+
+    <string name="tab_playlists">歌單</string>
+    <string name="playlist_title">歌單</string>
+    <string name="playlist_new">新增歌單</string>
+    <string name="playlist_create_title">新增歌單</string>
+    <string name="playlist_rename_title">重新命名歌單</string>
+    <string name="playlist_name_hint">歌單名稱</string>
+    <string name="playlist_name_empty">請輸入歌單名稱</string>
+    <string name="playlist_name_duplicate">已有同名歌單</string>
+    <string name="playlist_delete_title">刪除歌單</string>
+    <string name="playlist_delete_desc">確定要刪除「%1$s」嗎？此操作無法復原。</string>
+    <string name="playlist_delete_confirm">刪除</string>
+    <string name="playlist_empty_title">還沒有歌單</string>
+    <string name="playlist_empty_desc">新增歌單，把喜愛的歌曲整理在一起。</string>
+    <string name="playlist_songs_empty_title">歌單裡還沒有歌曲</string>
+    <string name="playlist_songs_empty_desc">從本機曲庫挑選歌曲加入這個歌單。</string>
+    <string name="playlist_count">共 %1$d 個歌單</string>
+    <string name="playlist_track_count">%1$d 首</string>
+    <string name="playlist_summary">%1$d 首 · %2$s</string>
+    <string name="playlist_add_songs">新增歌曲</string>
+    <string name="playlist_add_confirm">新增 (%1$d)</string>
+    <string name="playlist_picker_title">新增歌曲</string>
+    <string name="playlist_picker_hint">搜尋歌曲、歌手</string>
+    <string name="playlist_picker_empty">沒有可新增的歌曲</string>
+    <string name="playlist_remove_track">移出歌單</string>
+    <string name="action_rename">重新命名</string>
+    <string name="action_delete">刪除</string>
+
+    <string name="lyrics_title">歌詞</string>
+    <string name="lyrics_import">匯入歌詞</string>
+    <string name="lyrics_remove">移除歌詞</string>
+    <string name="lyrics_empty_title">暫無歌詞</string>
+    <string name="lyrics_empty_desc">匯入 LRC 或純文字歌詞檔案，同名 .lrc 檔案會自動辨識。</string>
+    <string name="lyrics_notice_imported">歌詞已匯入</string>
+    <string name="lyrics_notice_empty">找不到可用的歌詞內容</string>
+    <string name="lyrics_notice_failed">讀取歌詞檔案失敗</string>
+    <string name="lyrics_notice_removed">已移除歌詞</string>
+
+    <string name="cover_change">更換封面</string>
+    <string name="cover_sheet_title">封面</string>
+    <string name="cover_pick">從相簿選擇封面</string>
+    <string name="cover_reset">還原預設封面</string>
+    <string name="cover_notice_saved">封面已更新</string>
+    <string name="cover_notice_failed">設定封面失敗</string>
+    <string name="cover_notice_reset">已還原預設封面</string>
+
+    <string name="widget_name">音樂播放</string>
+    <string name="widget_description">檢視目前播放的歌曲並控制播放</string>
+    <string name="widget_no_track">未在播放</string>
+    <string name="widget_no_track_subtitle">開啟音樂選擇歌曲</string>
+    <string name="widget_art_desc">歌曲封面</string>
+    <string name="widget_action_play">播放</string>
+    <string name="widget_action_pause">暫停</string>
+    <string name="widget_action_previous">上一首</string>
+    <string name="widget_action_next">下一首</string>
+
+    <string name="playback_channel_name">播放控制</string>
+    <string name="playback_channel_description">顯示目前播放的歌曲並提供播放控制</string>
+    <string name="notification_previous">上一首</string>
+    <string name="notification_next">下一首</string>
+</resources>

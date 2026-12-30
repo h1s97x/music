@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">音楽</string>
+
+    <string name="action_back">戻る</string>
+    <string name="action_close">閉じる</string>
+    <string name="action_cancel">キャンセル</string>
+    <string name="action_ok">OK</string>
+
+    <string name="header_title">音楽</string>
+    <string name="header_summary">ローカル音楽 · %1$d 曲</string>
+    <string name="action_search">検索</string>
+    <string name="action_refresh">更新</string>
+    <string name="search_hint">曲、アルバム、アーティストを検索</string>
+    <string name="search_clear">検索をクリア</string>
+
+    <string name="tab_songs">曲</string>
+    <string name="tab_albums">アルバム</string>
+    <string name="tab_artists">アーティスト</string>
+    <string name="tab_folders">フォルダー</string>
+
+    <string name="perm_title">ローカル音楽へのアクセスが必要です</string>
+    <string name="perm_desc">メディア権限を許可すると、端末内の音声ファイルをスキャンして再生できます。アプリはネットワークに接続せず、何もアップロードしません。</string>
+    <string name="perm_grant">権限を許可</string>
+    <string name="perm_settings">システム設定を開く</string>
+    <string name="empty_title">ローカル音楽が見つかりません</string>
+    <string name="empty_desc">MP3、FLAC、WAV などの音声ファイルを端末に保存してから、再スキャンしてください。</string>
+    <string name="empty_rescan">再スキャン</string>
+    <string name="loading_scanning">ローカル音楽をスキャン中…</string>
+    <string name="no_search_result">一致する音楽が見つかりません</string>
+
+    <string name="sort_title">並べ替え</string>
+    <string name="sort_asc">昇順</string>
+    <string name="sort_desc">降順</string>
+    <string name="sort_by_title">タイトル順</string>
+    <string name="sort_by_artist">アーティスト順</string>
+    <string name="sort_by_album">アルバム順</string>
+    <string name="sort_by_duration">長さ順</string>
+    <string name="sort_by_date">追加日順</string>
+    <string name="sort_by_folder">フォルダー順</string>
+    <string name="songs_count">全 %1$d 曲</string>
+
+    <string name="detail_album">アルバム</string>
+    <string name="detail_artist">アーティスト</string>
+    <string name="detail_folder">フォルダー</string>
+    <string name="play_all">すべて再生</string>
+    <string name="album_card_meta">%1$s · %2$d 曲</string>
+    <string name="album_summary">%1$d 曲 · %2$s</string>
+    <string name="artist_summary">%1$d 曲 · %2$d アルバム</string>
+    <string name="folder_card_meta">%1$s · %2$d 曲</string>
+    <string name="folder_summary">%1$d 曲</string>
+
+    <string name="now_playing">再生中</string>
+    <string name="queue_title">再生キュー</string>
+    <string name="queue_count">全 %1$d 曲</string>
+    <string name="queue_now">再生中</string>
+    <string name="queue_up_next">次に再生</string>
+    <string name="mode_repeat_off">順番に再生</string>
+    <string name="mode_repeat_all">リストをリピート</string>
+    <string name="mode_repeat_one">1曲リピート</string>
+    <string name="mode_shuffle_on">シャッフル</string>
+    <string name="cd_play">再生</string>
+    <string name="cd_pause">一時停止</string>
+    <string name="cd_next">次の曲</string>
+    <string name="cd_previous">前の曲</string>
+    <string name="cd_shuffle">シャッフル</string>
+    <string name="cd_repeat">リピートモード</string>
+    <string name="cd_queue">再生キュー</string>
+
+    <string name="sleep_timer_title">スリープタイマー</string>
+    <string name="sleep_timer_off">オフ</string>
+    <string name="sleep_timer_minutes">%1$d 分</string>
+    <string name="sleep_timer_end_of_track">再生中の曲が終わったら</string>
+    <string name="sleep_timer_remaining">タイマー %1$s</string>
+    <string name="sleep_timer_end_of_track_short">タイマー · 曲の終わり</string>
+
+    <string name="equalizer_title">イコライザー</string>
+    <string name="equalizer_enabled">イコライザーを有効にする</string>
+    <string name="equalizer_enabled_short">イコライザー ON</string>
+    <string name="equalizer_disabled_short">イコライザー OFF</string>
+    <string name="equalizer_preset_flat">フラット</string>
+    <string name="equalizer_preset_pop">ポップ</string>
+    <string name="equalizer_preset_rock">ロック</string>
+    <string name="equalizer_preset_jazz">ジャズ</string>
+    <string name="equalizer_preset_classical">クラシック</string>
+    <string name="equalizer_preset_custom">カスタム</string>
+    <string name="equalizer_band_label">%1$s</string>
+    <string name="equalizer_band_value">%1$d dB</string>
+    <string name="equalizer_unsupported">この端末はシステムイコライザーに対応していません</string>
+
+    <string name="tab_playlists">プレイリスト</string>
+    <string name="playlist_title">プレイリスト</string>
+    <string name="playlist_new">新しいプレイリスト</string>
+    <string name="playlist_create_title">新しいプレイリスト</string>
+    <string name="playlist_rename_title">プレイリストの名前を変更</string>
+    <string name="playlist_name_hint">プレイリスト名</string>
+    <string name="playlist_name_empty">プレイリスト名を入力してください</string>
+    <string name="playlist_name_duplicate">同じ名前のプレイリストが既にあります</string>
+    <string name="playlist_delete_title">プレイリストを削除</string>
+    <string name="playlist_delete_desc">「%1$s」を削除しますか？この操作は元に戻せません。</string>
+    <string name="playlist_delete_confirm">削除</string>
+    <string name="playlist_empty_title">プレイリストはまだありません</string>
+    <string name="playlist_empty_desc">プレイリストを作成して、お気に入りの曲をまとめましょう。</string>
+    <string name="playlist_songs_empty_title">プレイリストに曲がありません</string>
+    <string name="playlist_songs_empty_desc">ローカル音楽から曲を選んで、このプレイリストに追加します。</string>
+    <string name="playlist_count">全 %1$d プレイリスト</string>
+    <string name="playlist_track_count">%1$d 曲</string>
+    <string name="playlist_summary">%1$d 曲 · %2$s</string>
+    <string name="playlist_add_songs">曲を追加</string>
+    <string name="playlist_add_confirm">追加 (%1$d)</string>
+    <string name="playlist_picker_title">曲を追加</string>
+    <string name="playlist_picker_hint">曲、アーティストを検索</string>
+    <string name="playlist_picker_empty">追加できる曲がありません</string>
+    <string name="playlist_remove_track">プレイリストから削除</string>
+    <string name="action_rename">名前を変更</string>
+    <string name="action_delete">削除</string>
+
+    <string name="lyrics_title">歌詞</string>
+    <string name="lyrics_import">歌詞を読み込む</string>
+    <string name="lyrics_remove">歌詞を削除</string>
+    <string name="lyrics_empty_title">歌詞はありません</string>
+    <string name="lyrics_empty_desc">LRC またはテキスト形式の歌詞ファイルを読み込みます。同じ名前の .lrc ファイルは自動で認識されます。</string>
+    <string name="lyrics_notice_imported">歌詞を読み込みました</string>
+    <string name="lyrics_notice_empty">使用できる歌詞が見つかりません</string>
+    <string name="lyrics_notice_failed">歌詞ファイルの読み込みに失敗しました</string>
+    <string name="lyrics_notice_removed">歌詞を削除しました</string>
+
+    <string name="cover_change">カバーを変更</string>
+    <string name="cover_sheet_title">カバー</string>
+    <string name="cover_pick">ギャラリーからカバーを選択</string>
+    <string name="cover_reset">デフォルトのカバーに戻す</string>
+    <string name="cover_notice_saved">カバーを更新しました</string>
+    <string name="cover_notice_failed">カバーの設定に失敗しました</string>
+    <string name="cover_notice_reset">デフォルトのカバーに戻しました</string>
+
+    <string name="widget_name">音楽プレーヤー</string>
+    <string name="widget_description">再生中の曲を表示し、再生を操作します</string>
+    <string name="widget_no_track">再生していません</string>
+    <string name="widget_no_track_subtitle">音楽を開いて曲を選択</string>
+    <string name="widget_art_desc">アルバムカバー</string>
+    <string name="widget_action_play">再生</string>
+    <string name="widget_action_pause">一時停止</string>
+    <string name="widget_action_previous">前の曲</string>
+    <string name="widget_action_next">次の曲</string>
+
+    <string name="playback_channel_name">再生コントロール</string>
+    <string name="playback_channel_description">再生中の曲を表示し、再生コントロールを提供します</string>
+    <string name="notification_previous">前の曲</string>
+    <string name="notification_next">次の曲</string>
+</resources>

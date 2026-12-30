@@ -49,6 +49,11 @@
     <string name="detail_artist">歌手</string>
     <string name="detail_folder">文件夹</string>
     <string name="play_all">播放全部</string>
+    <string name="album_card_meta">%1$s · %2$d 首</string>
+    <string name="album_summary">%1$d 首歌曲 · %2$s</string>
+    <string name="artist_summary">%1$d 首歌曲 · %2$d 张专辑</string>
+    <string name="folder_card_meta">%1$s · %2$d 首</string>
+    <string name="folder_summary">%1$d 首歌曲</string>
 
     <!-- 播放 -->
     <string name="now_playing">正在播放</string>

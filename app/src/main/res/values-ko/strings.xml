@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">음악</string>
+
+    <string name="action_back">뒤로</string>
+    <string name="action_close">닫기</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_ok">확인</string>
+
+    <string name="header_title">음악</string>
+    <string name="header_summary">로컬 음악 · %1$d곡</string>
+    <string name="action_search">검색</string>
+    <string name="action_refresh">새로고침</string>
+    <string name="search_hint">노래, 앨범, 아티스트 검색</string>
+    <string name="search_clear">검색 지우기</string>
+
+    <string name="tab_songs">노래</string>
+    <string name="tab_albums">앨범</string>
+    <string name="tab_artists">아티스트</string>
+    <string name="tab_folders">폴더</string>
+
+    <string name="perm_title">로컬 음악 접근 권한이 필요합니다</string>
+    <string name="perm_desc">미디어 권한을 허용하면 기기의 오디오 파일을 검색하고 재생할 수 있습니다. 앱은 인터넷에 연결하지 않으며 어떤 내용도 업로드하지 않습니다.</string>
+    <string name="perm_grant">권한 허용</string>
+    <string name="perm_settings">시스템 설정 열기</string>
+    <string name="empty_title">아직 로컬 음악이 없습니다</string>
+    <string name="empty_desc">MP3, FLAC, WAV 등의 오디오 파일을 기기 저장소에 넣은 뒤 다시 검색하세요.</string>
+    <string name="empty_rescan">다시 검색</string>
+    <string name="loading_scanning">로컬 음악 검색 중…</string>
+    <string name="no_search_result">일치하는 음악이 없습니다</string>
+
+    <string name="sort_title">정렬 방식</string>
+    <string name="sort_asc">오름차순</string>
+    <string name="sort_desc">내림차순</string>
+    <string name="sort_by_title">제목순</string>
+    <string name="sort_by_artist">아티스트순</string>
+    <string name="sort_by_album">앨범순</string>
+    <string name="sort_by_duration">길이순</string>
+    <string name="sort_by_date">추가한 날짜순</string>
+    <string name="sort_by_folder">폴더순</string>
+    <string name="songs_count">총 %1$d곡</string>
+
+    <string name="detail_album">앨범</string>
+    <string name="detail_artist">아티스트</string>
+    <string name="detail_folder">폴더</string>
+    <string name="play_all">모두 재생</string>
+    <string name="album_card_meta">%1$s · %2$d곡</string>
+    <string name="album_summary">%1$d곡 · %2$s</string>
+    <string name="artist_summary">%1$d곡 · %2$d개 앨범</string>
+    <string name="folder_card_meta">%1$s · %2$d곡</string>
+    <string name="folder_summary">%1$d곡</string>
+
+    <string name="now_playing">지금 재생 중</string>
+    <string name="queue_title">재생 대기열</string>
+    <string name="queue_count">총 %1$d곡</string>
+    <string name="queue_now">지금 재생 중</string>
+    <string name="queue_up_next">다음 재생</string>
+    <string name="mode_repeat_off">순서대로 재생</string>
+    <string name="mode_repeat_all">대기열 반복</string>
+    <string name="mode_repeat_one">한 곡 반복</string>
+    <string name="mode_shuffle_on">셔플</string>
+    <string name="cd_play">재생</string>
+    <string name="cd_pause">일시정지</string>
+    <string name="cd_next">다음 곡</string>
+    <string name="cd_previous">이전 곡</string>
+    <string name="cd_shuffle">셔플</string>
+    <string name="cd_repeat">반복 모드</string>
+    <string name="cd_queue">재생 대기열</string>
+
+    <string name="sleep_timer_title">취침 타이머</string>
+    <string name="sleep_timer_off">끄기</string>
+    <string name="sleep_timer_minutes">%1$d분</string>
+    <string name="sleep_timer_end_of_track">현재 곡이 끝나면</string>
+    <string name="sleep_timer_remaining">타이머 %1$s</string>
+    <string name="sleep_timer_end_of_track_short">타이머 · 현재 곡 끝나면</string>
+
+    <string name="equalizer_title">이퀄라이저</string>
+    <string name="equalizer_enabled">이퀄라이저 사용</string>
+    <string name="equalizer_enabled_short">이퀄라이저 켜짐</string>
+    <string name="equalizer_disabled_short">이퀄라이저 꺼짐</string>
+    <string name="equalizer_preset_flat">플랫</string>
+    <string name="equalizer_preset_pop">팝</string>
+    <string name="equalizer_preset_rock">록</string>
+    <string name="equalizer_preset_jazz">재즈</string>
+    <string name="equalizer_preset_classical">클래식</string>
+    <string name="equalizer_preset_custom">사용자 지정</string>
+    <string name="equalizer_band_label">%1$s</string>
+    <string name="equalizer_band_value">%1$d dB</string>
+    <string name="equalizer_unsupported">이 기기는 시스템 이퀄라이저를 지원하지 않습니다</string>
+
+    <string name="tab_playlists">재생목록</string>
+    <string name="playlist_title">재생목록</string>
+    <string name="playlist_new">새 재생목록</string>
+    <string name="playlist_create_title">새 재생목록</string>
+    <string name="playlist_rename_title">재생목록 이름 변경</string>
+    <string name="playlist_name_hint">재생목록 이름</string>
+    <string name="playlist_name_empty">재생목록 이름을 입력하세요</string>
+    <string name="playlist_name_duplicate">같은 이름의 재생목록이 이미 있습니다</string>
+    <string name="playlist_delete_title">재생목록 삭제</string>
+    <string name="playlist_delete_desc">"%1$s"을(를) 삭제할까요? 이 작업은 되돌릴 수 없습니다.</string>
+    <string name="playlist_delete_confirm">삭제</string>
+    <string name="playlist_empty_title">아직 재생목록이 없습니다</string>
+    <string name="playlist_empty_desc">재생목록을 만들어 좋아하는 노래를 모아 보세요.</string>
+    <string name="playlist_songs_empty_title">재생목록에 노래가 없습니다</string>
+    <string name="playlist_songs_empty_desc">로컬 음악에서 노래를 골라 이 재생목록에 추가하세요.</string>
+    <string name="playlist_count">재생목록 %1$d개</string>
+    <string name="playlist_track_count">%1$d곡</string>
+    <string name="playlist_summary">%1$d곡 · %2$s</string>
+    <string name="playlist_add_songs">노래 추가</string>
+    <string name="playlist_add_confirm">추가 (%1$d)</string>
+    <string name="playlist_picker_title">노래 추가</string>
+    <string name="playlist_picker_hint">노래, 아티스트 검색</string>
+    <string name="playlist_picker_empty">추가할 노래가 없습니다</string>
+    <string name="playlist_remove_track">재생목록에서 제거</string>
+    <string name="action_rename">이름 변경</string>
+    <string name="action_delete">삭제</string>
+
+    <string name="lyrics_title">가사</string>
+    <string name="lyrics_import">가사 불러오기</string>
+    <string name="lyrics_remove">가사 제거</string>
+    <string name="lyrics_empty_title">가사 없음</string>
+    <string name="lyrics_empty_desc">LRC 또는 일반 텍스트 가사 파일을 불러오세요. 같은 이름의 .lrc 파일은 자동으로 인식됩니다.</string>
+    <string name="lyrics_notice_imported">가사를 불러왔습니다</string>
+    <string name="lyrics_notice_empty">사용할 수 있는 가사가 없습니다</string>
+    <string name="lyrics_notice_failed">가사 파일을 읽지 못했습니다</string>
+    <string name="lyrics_notice_removed">가사를 제거했습니다</string>
+
+    <string name="cover_change">커버 변경</string>
+    <string name="cover_sheet_title">커버</string>
+    <string name="cover_pick">갤러리에서 커버 선택</string>
+    <string name="cover_reset">기본 커버로 되돌리기</string>
+    <string name="cover_notice_saved">커버를 업데이트했습니다</string>
+    <string name="cover_notice_failed">커버 설정에 실패했습니다</string>
+    <string name="cover_notice_reset">기본 커버로 되돌렸습니다</string>
+
+    <string name="widget_name">음악 플레이어</string>
+    <string name="widget_description">현재 재생 중인 노래를 보고 재생을 제어합니다</string>
+    <string name="widget_no_track">재생 중인 곡 없음</string>
+    <string name="widget_no_track_subtitle">음악을 열어 노래를 선택하세요</string>
+    <string name="widget_art_desc">앨범 커버</string>
+    <string name="widget_action_play">재생</string>
+    <string name="widget_action_pause">일시정지</string>
+    <string name="widget_action_previous">이전 곡</string>
+    <string name="widget_action_next">다음 곡</string>
+
+    <string name="playback_channel_name">재생 제어</string>
+    <string name="playback_channel_description">현재 재생 중인 노래와 재생 제어를 표시합니다</string>
+    <string name="notification_previous">이전 곡</string>
+    <string name="notification_next">다음 곡</string>
+</resources>

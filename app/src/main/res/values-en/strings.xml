@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Music</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
+
+    <string name="header_title">Music</string>
+    <string name="header_summary">Local music · %1$d songs</string>
+    <string name="action_search">Search</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="search_hint">Search songs, albums, artists</string>
+    <string name="search_clear">Clear search</string>
+
+    <string name="tab_songs">Songs</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_artists">Artists</string>
+    <string name="tab_folders">Folders</string>
+
+    <string name="perm_title">Local music access needed</string>
+    <string name="perm_desc">Grant media permission to scan and play audio files on this device. The app does not connect to the internet or upload anything.</string>
+    <string name="perm_grant">Grant permission</string>
+    <string name="perm_settings">Open system settings</string>
+    <string name="empty_title">No local music found yet</string>
+    <string name="empty_desc">Add audio files such as MP3, FLAC, or WAV to your device storage, then scan again.</string>
+    <string name="empty_rescan">Scan again</string>
+    <string name="loading_scanning">Scanning local music…</string>
+    <string name="no_search_result">No matching music found</string>
+
+    <string name="sort_title">Sort by</string>
+    <string name="sort_asc">Ascending</string>
+    <string name="sort_desc">Descending</string>
+    <string name="sort_by_title">Title</string>
+    <string name="sort_by_artist">Artist</string>
+    <string name="sort_by_album">Album</string>
+    <string name="sort_by_duration">Duration</string>
+    <string name="sort_by_date">Date added</string>
+    <string name="sort_by_folder">Folder</string>
+    <string name="songs_count">%1$d songs</string>
+
+    <string name="detail_album">Album</string>
+    <string name="detail_artist">Artist</string>
+    <string name="detail_folder">Folder</string>
+    <string name="play_all">Play all</string>
+    <string name="album_card_meta">%1$s · %2$d songs</string>
+    <string name="album_summary">%1$d songs · %2$s</string>
+    <string name="artist_summary">%1$d songs · %2$d albums</string>
+    <string name="folder_card_meta">%1$s · %2$d songs</string>
+    <string name="folder_summary">%1$d songs</string>
+
+    <string name="now_playing">Now Playing</string>
+    <string name="queue_title">Play Queue</string>
+    <string name="queue_count">%1$d songs</string>
+    <string name="queue_now">Now Playing</string>
+    <string name="queue_up_next">Up Next</string>
+    <string name="mode_repeat_off">Play in order</string>
+    <string name="mode_repeat_all">Loop queue</string>
+    <string name="mode_repeat_one">Repeat one</string>
+    <string name="mode_shuffle_on">Shuffle</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_next">Next</string>
+    <string name="cd_previous">Previous</string>
+    <string name="cd_shuffle">Shuffle</string>
+    <string name="cd_repeat">Repeat mode</string>
+    <string name="cd_queue">Play queue</string>
+
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_minutes">%1$d min</string>
+    <string name="sleep_timer_end_of_track">End of current track</string>
+    <string name="sleep_timer_remaining">Timer %1$s</string>
+    <string name="sleep_timer_end_of_track_short">Timer · End of track</string>
+
+    <string name="equalizer_title">Equalizer</string>
+    <string name="equalizer_enabled">Enable equalizer</string>
+    <string name="equalizer_enabled_short">Equalizer on</string>
+    <string name="equalizer_disabled_short">Equalizer off</string>
+    <string name="equalizer_preset_flat">Flat</string>
+    <string name="equalizer_preset_pop">Pop</string>
+    <string name="equalizer_preset_rock">Rock</string>
+    <string name="equalizer_preset_jazz">Jazz</string>
+    <string name="equalizer_preset_classical">Classical</string>
+    <string name="equalizer_preset_custom">Custom</string>
+    <string name="equalizer_band_label">%1$s</string>
+    <string name="equalizer_band_value">%1$d dB</string>
+    <string name="equalizer_unsupported">System equalizer is not supported on this device</string>
+
+    <string name="tab_playlists">Playlists</string>
+    <string name="playlist_title">Playlist</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_create_title">New playlist</string>
+    <string name="playlist_rename_title">Rename playlist</string>
+    <string name="playlist_name_hint">Playlist name</string>
+    <string name="playlist_name_empty">Enter a playlist name</string>
+    <string name="playlist_name_duplicate">A playlist with this name already exists</string>
+    <string name="playlist_delete_title">Delete playlist</string>
+    <string name="playlist_delete_desc">Delete "%1$s"? This cannot be undone.</string>
+    <string name="playlist_delete_confirm">Delete</string>
+    <string name="playlist_empty_title">No playlists yet</string>
+    <string name="playlist_empty_desc">Create a playlist to group your favorite songs.</string>
+    <string name="playlist_songs_empty_title">No songs in this playlist</string>
+    <string name="playlist_songs_empty_desc">Pick songs from your library to add to this playlist.</string>
+    <string name="playlist_count">%1$d playlists</string>
+    <string name="playlist_track_count">%1$d songs</string>
+    <string name="playlist_summary">%1$d songs · %2$s</string>
+    <string name="playlist_add_songs">Add songs</string>
+    <string name="playlist_add_confirm">Add (%1$d)</string>
+    <string name="playlist_picker_title">Add songs</string>
+    <string name="playlist_picker_hint">Search songs, artists</string>
+    <string name="playlist_picker_empty">No songs to add</string>
+    <string name="playlist_remove_track">Remove from playlist</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_delete">Delete</string>
+
+    <string name="lyrics_title">Lyrics</string>
+    <string name="lyrics_import">Import lyrics</string>
+    <string name="lyrics_remove">Remove lyrics</string>
+    <string name="lyrics_empty_title">No lyrics</string>
+    <string name="lyrics_empty_desc">Import an LRC or plain-text lyrics file. A matching .lrc file is detected automatically.</string>
+    <string name="lyrics_notice_imported">Lyrics imported</string>
+    <string name="lyrics_notice_empty">No usable lyrics found</string>
+    <string name="lyrics_notice_failed">Failed to read lyrics file</string>
+    <string name="lyrics_notice_removed">Lyrics removed</string>
+
+    <string name="cover_change">Change cover</string>
+    <string name="cover_sheet_title">Cover</string>
+    <string name="cover_pick">Choose cover from gallery</string>
+    <string name="cover_reset">Reset to default cover</string>
+    <string name="cover_notice_saved">Cover updated</string>
+    <string name="cover_notice_failed">Failed to set cover</string>
+    <string name="cover_notice_reset">Default cover restored</string>
+
+    <string name="widget_name">Music Player</string>
+    <string name="widget_description">See the current track and control playback</string>
+    <string name="widget_no_track">Nothing playing</string>
+    <string name="widget_no_track_subtitle">Open Music to pick a song</string>
+    <string name="widget_art_desc">Album art</string>
+    <string name="widget_action_play">Play</string>
+    <string name="widget_action_pause">Pause</string>
+    <string name="widget_action_previous">Previous</string>
+    <string name="widget_action_next">Next</string>
+
+    <string name="playback_channel_name">Playback controls</string>
+    <string name="playback_channel_description">Shows the current song and playback controls</string>
+    <string name="notification_previous">Previous</string>
+    <string name="notification_next">Next</string>
+</resources>

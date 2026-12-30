@@ -889,7 +889,7 @@ private fun AlbumCard(album: Album, onClick: () -> Unit, modifier: Modifier = Mo
         )
         Spacer(Modifier.height(3.dp))
         Text(
-            text = "${album.artist} · ${album.trackCount} 首",
+            text = stringResource(R.string.album_card_meta, album.artist, album.trackCount),
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             maxLines = 1,
@@ -941,7 +941,7 @@ private fun ArtistsTab(artists: List<Artist>, query: String, onOpenArtist: (Stri
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = TrackText.artistSummary(artist),
+                        text = stringResource(R.string.artist_summary, artist.trackCount, artist.albumCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1025,7 +1025,7 @@ private fun FoldersTab(folders: List<Folder>, query: String, onOpenFolder: (Stri
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${folder.path.ifBlank { folder.name }} · ${folder.trackCount} 首",
+                        text = stringResource(R.string.folder_card_meta, folder.path.ifBlank { folder.name }, folder.trackCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1104,7 +1104,7 @@ fun AlbumDetail(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = TrackText.albumSummary(album),
+                        text = stringResource(R.string.album_summary, album.trackCount, TimeFormat.totalDuration(album.durationMs)),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
@@ -1169,7 +1169,7 @@ fun ArtistDetail(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = TrackText.artistSummary(artist),
+                        text = stringResource(R.string.artist_summary, artist.trackCount, artist.albumCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
@@ -1244,7 +1244,7 @@ fun FolderDetail(
                     }
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = TrackText.folderSummary(folder),
+                        text = stringResource(R.string.folder_summary, folder.trackCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
