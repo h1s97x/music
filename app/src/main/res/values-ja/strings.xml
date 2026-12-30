@@ -55,6 +55,10 @@
     <string name="queue_count">全 %1$d 曲</string>
     <string name="queue_now">再生中</string>
     <string name="queue_up_next">次に再生</string>
+    <string name="queue_move_up">上に移動</string>
+    <string name="queue_move_down">下に移動</string>
+    <string name="queue_remove">キューから削除</string>
+    <string name="queue_empty">再生キューは空です</string>
     <string name="mode_repeat_off">順番に再生</string>
     <string name="mode_repeat_all">リストをリピート</string>
     <string name="mode_repeat_one">1曲リピート</string>

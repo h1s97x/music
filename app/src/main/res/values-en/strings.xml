@@ -55,6 +55,10 @@
     <string name="queue_count">%1$d songs</string>
     <string name="queue_now">Now Playing</string>
     <string name="queue_up_next">Up Next</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="queue_remove">Remove from queue</string>
+    <string name="queue_empty">Queue is empty</string>
     <string name="mode_repeat_off">Play in order</string>
     <string name="mode_repeat_all">Loop queue</string>
     <string name="mode_repeat_one">Repeat one</string>

@@ -322,4 +322,92 @@ class PlaybackQueueTest {
         val state = create(size = 1, start = 0, repeat = RepeatMode.OFF)
         assertEquals(emptyList(), PlaybackQueue.upcomingPositions(state))
     }
+
+    @Test
+    fun moveReordersEntriesAndKeepsCurrentTrackSelected() {
+        val state = QueueState(order = listOf(2, 0, 3, 1), cursor = 1, repeatMode = RepeatMode.ALL, shuffle = true)
+        val moved = PlaybackQueue.move(state, fromOrderPosition = 3, toOrderPosition = 0)
+        assertEquals(listOf(1, 2, 0, 3), moved.order)
+        assertEquals(2, moved.cursor)
+        assertEquals(state.currentIndex, moved.currentIndex)
+        assertEquals(state.repeatMode, moved.repeatMode)
+        assertTrue(moved.shuffle)
+    }
+
+    @Test
+    fun moveCurrentEntryUpdatesCursor() {
+        val state = QueueState(order = listOf(0, 1, 2, 3), cursor = 1)
+        val moved = PlaybackQueue.move(state, fromOrderPosition = 1, toOrderPosition = 3)
+        assertEquals(listOf(0, 2, 3, 1), moved.order)
+        assertEquals(3, moved.cursor)
+        assertEquals(1, moved.currentIndex)
+    }
+
+    @Test
+    fun moveIgnoresInvalidPositionsAndNoOps() {
+        val state = create(size = 3, start = 1)
+        assertEquals(state, PlaybackQueue.move(state, 0, 0))
+        assertEquals(state, PlaybackQueue.move(state, -1, 1))
+        assertEquals(state, PlaybackQueue.move(state, 0, 99))
+        val empty = PlaybackQueue.empty()
+        assertEquals(empty, PlaybackQueue.move(empty, 0, 1))
+    }
+
+    @Test
+    fun removeBeforeCurrentShiftsCursorAndReindexesOrder() {
+        val state = QueueState(order = listOf(2, 0, 3, 1), cursor = 2)
+        val removed = PlaybackQueue.removeAt(state, 0)
+        assertEquals(listOf(0, 2, 1), removed.order)
+        assertEquals(1, removed.cursor)
+        // Current track was media index 3 (now re-indexed to 2).
+        assertEquals(2, removed.currentIndex)
+        assertEquals((0 until 3).toSet(), removed.order.toSet())
+    }
+
+    @Test
+    fun removeAfterCurrentKeepsCursorAndCurrentTrack() {
+        val state = QueueState(order = listOf(2, 0, 3, 1), cursor = 1)
+        val removed = PlaybackQueue.removeAt(state, 3)
+        assertEquals(listOf(1, 0, 2), removed.order)
+        assertEquals(1, removed.cursor)
+        assertEquals(0, removed.currentIndex)
+        assertEquals((0 until 3).toSet(), removed.order.toSet())
+    }
+
+    @Test
+    fun removeCurrentAdvancesToNextEntry() {
+        val state = QueueState(order = listOf(2, 0, 3, 1), cursor = 1)
+        val removed = PlaybackQueue.removeAt(state, 1)
+        assertEquals(listOf(1, 2, 0), removed.order)
+        assertEquals(1, removed.cursor)
+        assertEquals(2, removed.currentIndex)
+        assertEquals((0 until 3).toSet(), removed.order.toSet())
+    }
+
+    @Test
+    fun removeCurrentAtTailFallsBackToPreviousEntry() {
+        val state = QueueState(order = listOf(2, 0, 3, 1), cursor = 3)
+        val removed = PlaybackQueue.removeAt(state, 3)
+        assertEquals(listOf(1, 0, 2), removed.order)
+        assertEquals(2, removed.cursor)
+        assertEquals(2, removed.currentIndex)
+    }
+
+    @Test
+    fun removeLastEntryEmptiesQueueButKeepsModes() {
+        val state = QueueState(order = listOf(0), cursor = 0, repeatMode = RepeatMode.ONE, shuffle = true)
+        val removed = PlaybackQueue.removeAt(state, 0)
+        assertTrue(removed.isEmpty)
+        assertEquals(0, removed.cursor)
+        assertEquals(RepeatMode.ONE, removed.repeatMode)
+        assertTrue(removed.shuffle)
+    }
+
+    @Test
+    fun removeIgnoresOutOfRangePositions() {
+        val state = create(size = 2, start = 0)
+        assertEquals(state, PlaybackQueue.removeAt(state, -1))
+        assertEquals(state, PlaybackQueue.removeAt(state, 2))
+        assertEquals(PlaybackQueue.empty(), PlaybackQueue.removeAt(PlaybackQueue.empty(), 0))
+    }
 }

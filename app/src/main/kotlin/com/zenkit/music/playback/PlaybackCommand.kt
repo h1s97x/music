@@ -7,4 +7,6 @@ import com.zenkit.music.domain.playback.SleepTimerMode
 sealed interface PlaybackCommand {
     data class SetSleepTimer(val mode: SleepTimerMode) : PlaybackCommand
     data class SetEqualizer(val settings: EqualizerSettings) : PlaybackCommand
+    data class MoveQueueItem(val fromOrderPosition: Int, val toOrderPosition: Int) : PlaybackCommand
+    data class RemoveQueueItem(val orderPosition: Int) : PlaybackCommand
 }

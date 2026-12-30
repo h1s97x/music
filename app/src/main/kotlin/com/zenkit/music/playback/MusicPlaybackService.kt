@@ -56,6 +56,7 @@ class MusicPlaybackService : MediaSessionService() {
     private var systemEqualizer: SystemEqualizer? = null
     private var equalizerSessionId: Int = 0
     private var restoring = false
+    private var mutatingQueue = false
     private val random = Random()
     private val handler = Handler(Looper.getMainLooper())
     private val saveTicker = object : Runnable {
@@ -120,7 +121,7 @@ class MusicPlaybackService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            if (!restoring) syncCursorFromPlayer()
+            if (!restoring && !mutatingQueue) syncCursorFromPlayer()
             publish()
             saveSnapshot()
         }
@@ -130,13 +131,13 @@ class MusicPlaybackService : MediaSessionService() {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            if (!restoring) syncCursorFromPlayer()
+            if (!restoring && !mutatingQueue) syncCursorFromPlayer()
             publish()
             saveSnapshot()
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-            if (!restoring && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
+            if (!restoring && !mutatingQueue && reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
                 rebuildQueueFromPlayer()
             }
             publish()
@@ -231,7 +232,49 @@ class MusicPlaybackService : MediaSessionService() {
         when (command) {
             is PlaybackCommand.SetSleepTimer -> applySleepTimer(command.mode)
             is PlaybackCommand.SetEqualizer -> applyEqualizer(command.settings)
+            is PlaybackCommand.MoveQueueItem -> moveQueueItem(command.fromOrderPosition, command.toOrderPosition)
+            is PlaybackCommand.RemoveQueueItem -> removeQueueItem(command.orderPosition)
         }
+    }
+
+    /** Reorders the play order only; media items stay in place and later skips follow [queue]. */
+    private fun moveQueueItem(fromOrderPosition: Int, toOrderPosition: Int) {
+        val next = PlaybackQueue.move(queue, fromOrderPosition, toOrderPosition)
+        if (next == queue) return
+        queue = next
+        publish()
+        saveSnapshot()
+    }
+
+    /** Removes an entry from both the play order and the ExoPlayer playlist. */
+    private fun removeQueueItem(orderPosition: Int) {
+        val exo = player ?: return
+        if (orderPosition !in 0 until queue.size) return
+        if (exo.mediaItemCount != queue.size) return
+        val removedMediaIndex = queue.order[orderPosition]
+        val removedCurrent = orderPosition == queue.cursor
+        val wasPlaying = exo.isPlaying
+        mutatingQueue = true
+        try {
+            exo.removeMediaItem(removedMediaIndex)
+            queue = PlaybackQueue.removeAt(queue, orderPosition)
+            if (queue.isEmpty) {
+                exo.stop()
+            } else if (removedCurrent) {
+                val target = (queue.currentIndex ?: 0).coerceIn(0, exo.mediaItemCount - 1)
+                exo.seekTo(target, 0L)
+                if (wasPlaying) {
+                    exo.prepare()
+                    exo.play()
+                } else {
+                    exo.pause()
+                }
+            }
+        } finally {
+            mutatingQueue = false
+        }
+        publish()
+        saveSnapshot()
     }
 
     private fun applyEqualizer(settings: EqualizerSettings) {
@@ -391,6 +434,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     private fun publish() {
+        if (mutatingQueue) return
         val exo = player
         if (exo == null) {
             val idle = PlaybackUiState()
@@ -434,6 +478,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     private fun saveSnapshot() {
+        if (mutatingQueue) return
         val exo = player ?: return
         val size = exo.mediaItemCount
         if (size <= 0) {

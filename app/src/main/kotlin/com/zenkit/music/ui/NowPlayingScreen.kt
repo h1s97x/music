@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +70,7 @@ import com.zenkit.music.ui.components.AlbumArt
 import com.zenkit.music.ui.components.AnimatedPlayPauseGlyph
 import com.zenkit.music.ui.components.EqualizerBars
 import com.zenkit.music.ui.components.MusicGlyph
+import com.zenkit.music.ui.components.MusicIcon
 import com.zenkit.music.ui.components.NowPlayingBackdrop
 import com.zenkit.music.ui.components.pressClickable
 import com.zenkit.music.ui.components.rememberMusicHaptics
@@ -508,6 +509,8 @@ fun QueueSheet(
     state: PlaybackUiState,
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit,
+    onMove: (Int, Int) -> Unit,
+    onRemove: (Int) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -549,59 +552,47 @@ fun QueueSheet(
                     )
                 }
             }
-            val upcoming = state.upcomingPositions()
+            val queueSize = minOf(state.order.size, state.tracks.size)
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                val current = state.currentTrack
-                if (current != null) {
-                    item(key = "queue-now-label") {
-                        QueueSectionLabel(text = stringResource(R.string.queue_now))
-                    }
-                    item(key = "queue-current") {
-                        QueueRow(
-                            title = current.title,
-                            subtitle = current.artist,
-                            albumId = current.albumId,
-                            isCurrent = true,
-                            isPlaying = state.isPlaying,
-                            onClick = { hideThenSelect(state.cursor) },
+                if (queueSize == 0) {
+                    item(key = "queue-empty") {
+                        Text(
+                            text = stringResource(R.string.queue_empty),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
-                }
-                if (upcoming.isNotEmpty()) {
-                    item(key = "queue-next-label") {
-                        QueueSectionLabel(text = stringResource(R.string.queue_up_next))
-                    }
-                    itemsIndexed(upcoming, key = { _, position -> "queue-$position" }) { _, position ->
-                        val track = state.tracks.getOrNull(state.order.getOrNull(position) ?: -1)
-                        if (track != null) {
-                            QueueRow(
-                                title = track.title,
-                                subtitle = track.artist,
-                                albumId = track.albumId,
-                                isCurrent = false,
-                                isPlaying = false,
-                                onClick = { hideThenSelect(position) },
-                            )
-                        }
+                } else {
+                    items(
+                        count = queueSize,
+                        key = { position -> "queue-${state.order[position]}" },
+                    ) { position ->
+                        val track = state.tracks[state.order[position]]
+                        val isCurrent = position == state.cursor
+                        QueueRow(
+                            title = track.title,
+                            subtitle = track.artist,
+                            albumId = track.albumId,
+                            isCurrent = isCurrent,
+                            isPlaying = isCurrent && state.isPlaying,
+                            canMoveUp = position > 0,
+                            canMoveDown = position < queueSize - 1,
+                            onClick = { hideThenSelect(position) },
+                            onMoveUp = { onMove(position, position - 1) },
+                            onMoveDown = { onMove(position, position + 1) },
+                            onRemove = { onRemove(position) },
+                        )
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun QueueSectionLabel(text: String) {
-    Text(
-        text = text,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
@@ -611,7 +602,12 @@ private fun QueueRow(
     albumId: Long,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onClick: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val colors = MusicDesign.colors
@@ -621,40 +617,99 @@ private fun QueueRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
             .background(if (isCurrent) scheme.primaryContainer else Color.Transparent)
             .then(if (isCurrent) Modifier.border(1.dp, colors.selectedBorder, shape) else Modifier)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AlbumArt(albumId = albumId, size = 44.dp, corner = 12.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isCurrent) scheme.primary else scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(shape)
+                .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AlbumArt(albumId = albumId, size = 44.dp, corner = 12.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isCurrent) scheme.primary else scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (isCurrent) {
+                Spacer(Modifier.width(6.dp))
+                EqualizerBars(
+                    playing = isPlaying,
+                    modifier = Modifier.size(width = 16.dp, height = 14.dp),
+                    tint = scheme.primary,
+                )
+            }
         }
-        if (isCurrent) {
-            Spacer(Modifier.width(8.dp))
-            EqualizerBars(
-                playing = isPlaying,
-                modifier = Modifier.size(width = 16.dp, height = 14.dp),
-                tint = scheme.primary,
+        Spacer(Modifier.width(4.dp))
+        QueueActionButton(
+            glyph = MusicGlyph.ArrowUp,
+            contentDescription = stringResource(R.string.queue_move_up),
+            enabled = canMoveUp,
+            onClick = onMoveUp,
+        )
+        QueueActionButton(
+            glyph = MusicGlyph.ArrowDown,
+            contentDescription = stringResource(R.string.queue_move_down),
+            enabled = canMoveDown,
+            onClick = onMoveDown,
+        )
+        QueueActionButton(
+            glyph = MusicGlyph.Trash,
+            contentDescription = stringResource(R.string.queue_remove),
+            enabled = true,
+            tint = scheme.error,
+            onClick = onRemove,
+        )
+    }
+}
+
+@Composable
+private fun QueueActionButton(
+    glyph: MusicGlyph,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptics = rememberMusicHaptics()
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .pressClickable(
+                haptics = haptics,
+                enabled = enabled,
+                pressedScale = 0.88f,
+                onClickLabel = contentDescription,
+                onClick = onClick,
             )
-        }
+            .background(if (enabled) scheme.surfaceVariant else Color.Transparent),
+        contentAlignment = Alignment.Center,
+    ) {
+        MusicIcon(
+            glyph = glyph,
+            modifier = Modifier.size(14.dp),
+            tint = if (enabled) tint else scheme.onSurfaceVariant.copy(alpha = 0.32f),
+        )
     }
 }
 

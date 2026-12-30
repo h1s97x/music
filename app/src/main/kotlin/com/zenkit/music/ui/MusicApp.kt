@@ -287,6 +287,8 @@ fun MusicApp(viewModel: MusicViewModel) {
                 state = playback,
                 onDismiss = viewModel::closeQueue,
                 onSelect = viewModel::playQueuePosition,
+                onMove = viewModel::moveQueueItem,
+                onRemove = viewModel::removeQueueItem,
             )
         }
     }

@@ -61,6 +61,10 @@
     <string name="queue_count">共 %1$d 首</string>
     <string name="queue_now">正在播放</string>
     <string name="queue_up_next">接下来播放</string>
+    <string name="queue_move_up">上移</string>
+    <string name="queue_move_down">下移</string>
+    <string name="queue_remove">从队列移除</string>
+    <string name="queue_empty">播放队列为空</string>
     <string name="mode_repeat_off">顺序播放</string>
     <string name="mode_repeat_all">列表循环</string>
     <string name="mode_repeat_one">单曲循环</string>

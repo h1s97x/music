@@ -455,6 +455,14 @@ class MusicViewModel(
         hub.dispatch(PlaybackCommand.SetSleepTimer(mode))
     }
 
+    fun moveQueueItem(fromOrderPosition: Int, toOrderPosition: Int) {
+        hub.dispatch(PlaybackCommand.MoveQueueItem(fromOrderPosition, toOrderPosition))
+    }
+
+    fun removeQueueItem(orderPosition: Int) {
+        hub.dispatch(PlaybackCommand.RemoveQueueItem(orderPosition))
+    }
+
     fun setEqualizer(settings: EqualizerSettings) {
         hub.dispatch(PlaybackCommand.SetEqualizer(settings))
     }

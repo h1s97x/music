@@ -55,6 +55,10 @@
     <string name="queue_count">총 %1$d곡</string>
     <string name="queue_now">지금 재생 중</string>
     <string name="queue_up_next">다음 재생</string>
+    <string name="queue_move_up">위로 이동</string>
+    <string name="queue_move_down">아래로 이동</string>
+    <string name="queue_remove">대기열에서 제거</string>
+    <string name="queue_empty">재생 대기열이 비어 있습니다</string>
     <string name="mode_repeat_off">순서대로 재생</string>
     <string name="mode_repeat_all">대기열 반복</string>
     <string name="mode_repeat_one">한 곡 반복</string>

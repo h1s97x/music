@@ -131,6 +131,38 @@ object PlaybackQueue {
         return QueueTransition(nextState, targetIndex = nextState.currentIndex, restart = true)
     }
 
+    /** Moves the entry at [fromOrderPosition] to [toOrderPosition], keeping the current track selected. */
+    fun move(state: QueueState, fromOrderPosition: Int, toOrderPosition: Int): QueueState {
+        if (state.isEmpty) return state
+        if (fromOrderPosition !in 0 until state.size || toOrderPosition !in 0 until state.size) return state
+        if (fromOrderPosition == toOrderPosition) return state
+        val current = state.currentIndex
+        val order = state.order.toMutableList()
+        val moved = order.removeAt(fromOrderPosition)
+        order.add(toOrderPosition, moved)
+        val cursor = current?.let { order.indexOf(it) }?.takeIf { it >= 0 } ?: state.cursor.coerceIn(0, order.lastIndex)
+        return state.copy(order = order, cursor = cursor)
+    }
+
+    /**
+     * Removes the entry at [orderPosition] and re-indexes the remaining track indices so [QueueState.order]
+     * stays a permutation of `0 until size`. Removing the current entry advances to the next one
+     * (or falls back to the new last entry when the tail was removed).
+     */
+    fun removeAt(state: QueueState, orderPosition: Int): QueueState {
+        if (orderPosition !in 0 until state.size) return state
+        val removedTrack = state.order[orderPosition]
+        val order = state.order.toMutableList().apply { removeAt(orderPosition) }
+        if (order.isEmpty()) return empty(state.repeatMode, state.shuffle)
+        val reindexed = order.map { if (it > removedTrack) it - 1 else it }
+        val cursor = when {
+            orderPosition < state.cursor -> state.cursor - 1
+            orderPosition == state.cursor -> state.cursor.coerceAtMost(reindexed.lastIndex)
+            else -> state.cursor
+        }.coerceIn(0, reindexed.lastIndex)
+        return state.copy(order = reindexed, cursor = cursor)
+    }
+
     /** Order positions that will play after the current entry (wraps for REPEAT_ALL). */
     fun upcomingPositions(state: QueueState, includeCurrent: Boolean = false): List<Int> {
         if (state.isEmpty) return emptyList()
