@@ -152,4 +152,13 @@
     <string name="playback_channel_description">顯示目前播放的歌曲並提供播放控制</string>
     <string name="notification_previous">上一首</string>
     <string name="notification_next">下一首</string>
+
+    <string name="tab_favorites">收藏</string>
+    <string name="tab_recent">最近播放</string>
+    <string name="favorites_empty_title">還沒有收藏</string>
+    <string name="favorites_empty_desc">在播放頁點一下愛心，把喜歡的歌曲收進這裡。</string>
+    <string name="recent_empty_title">還沒有播放紀錄</string>
+    <string name="recent_empty_desc">播放過的歌曲會依時間倒序出現在這裡。</string>
+    <string name="cd_favorite">收藏</string>
+    <string name="cd_unfavorite">取消收藏</string>
 </resources>

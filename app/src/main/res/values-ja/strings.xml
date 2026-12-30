@@ -152,4 +152,13 @@
     <string name="playback_channel_description">再生中の曲を表示し、再生コントロールを提供します</string>
     <string name="notification_previous">前の曲</string>
     <string name="notification_next">次の曲</string>
+
+    <string name="tab_favorites">お気に入り</string>
+    <string name="tab_recent">再生履歴</string>
+    <string name="favorites_empty_title">お気に入りはまだありません</string>
+    <string name="favorites_empty_desc">再生画面でハートを押すと、好きな曲をここに集められます。</string>
+    <string name="recent_empty_title">再生履歴はまだありません</string>
+    <string name="recent_empty_desc">再生した曲が新しい順に表示されます。</string>
+    <string name="cd_favorite">お気に入りに追加</string>
+    <string name="cd_unfavorite">お気に入りから削除</string>
 </resources>

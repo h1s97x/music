@@ -41,6 +41,8 @@ enum class MusicGlyph {
     Playlist,
     Lyrics,
     Image,
+    Heart,
+    HeartFilled,
 }
 
 @Composable
@@ -256,6 +258,21 @@ fun MusicIcon(
                 )
                 drawCircle(tint, radius = s * 0.065f, center = p(0.34f, 0.38f))
                 polyline(0.2f to 0.72f, 0.42f to 0.52f, 0.58f to 0.66f, 0.7f to 0.56f, 0.84f to 0.68f)
+            }
+            MusicGlyph.Heart, MusicGlyph.HeartFilled -> {
+                val path = Path().apply {
+                    moveTo(w * 0.5f, h * 0.84f)
+                    cubicTo(w * 0.14f, h * 0.6f, w * 0.1f, h * 0.32f, w * 0.29f, h * 0.22f)
+                    cubicTo(w * 0.39f, h * 0.17f, w * 0.47f, h * 0.23f, w * 0.5f, h * 0.32f)
+                    cubicTo(w * 0.53f, h * 0.23f, w * 0.61f, h * 0.17f, w * 0.71f, h * 0.22f)
+                    cubicTo(w * 0.9f, h * 0.32f, w * 0.86f, h * 0.6f, w * 0.5f, h * 0.84f)
+                    close()
+                }
+                if (glyph == MusicGlyph.HeartFilled) {
+                    drawPath(path, tint)
+                } else {
+                    drawPath(path, tint, style = stroke)
+                }
             }
         }
     }

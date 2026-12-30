@@ -152,4 +152,13 @@
     <string name="playback_channel_description">Shows the current song and playback controls</string>
     <string name="notification_previous">Previous</string>
     <string name="notification_next">Next</string>
+
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_recent">Recent</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_desc">Tap the heart on the player to keep the songs you love here.</string>
+    <string name="recent_empty_title">Nothing played yet</string>
+    <string name="recent_empty_desc">Songs you play show up here, newest first.</string>
+    <string name="cd_favorite">Add to favorites</string>
+    <string name="cd_unfavorite">Remove from favorites</string>
 </resources>

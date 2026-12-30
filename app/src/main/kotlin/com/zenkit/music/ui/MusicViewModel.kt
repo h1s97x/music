@@ -17,10 +17,12 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.zenkit.music.MusicApplication
 import com.zenkit.music.data.CoverStore
+import com.zenkit.music.data.FavoritesRepository
 import com.zenkit.music.data.LibraryPreferences
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MusicRepository
 import com.zenkit.music.data.PlaylistRepository
+import com.zenkit.music.data.RecentPlaysRepository
 import com.zenkit.music.data.TrackRecordStore
 import com.zenkit.music.domain.format.AudioPermissionRules
 import com.zenkit.music.domain.library.LibrarySnapshot
@@ -59,7 +61,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
 
-enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS }
+enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS, FAVORITES, RECENT }
 
 data class LibraryUiState(
     val permissionGranted: Boolean = false,
@@ -101,6 +103,8 @@ class MusicViewModel(
     private val connection: PlaybackConnection,
     private val playlistRepository: PlaylistRepository,
     private val trackRecords: TrackRecordStore,
+    private val favoritesRepository: FavoritesRepository,
+    private val recentPlaysRepository: RecentPlaysRepository,
     private val lyricsStore: LyricsStore,
     private val coverStore: CoverStore,
     private val libraryPreferences: LibraryPreferences,
@@ -118,6 +122,13 @@ class MusicViewModel(
 
     /** Metadata snapshots so collections can still show a record for a file that disappeared. */
     val storedTracks: StateFlow<List<StoredTrack>> = trackRecords.records
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val favoriteIds: StateFlow<List<Long>> = favoritesRepository.favoriteIds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Most recently played first; the ids stay valid even after the file is gone. */
+    val recentIds: StateFlow<List<Long>> = recentPlaysRepository.recentIds
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _positionMs = MutableStateFlow(0L)
@@ -164,6 +175,17 @@ class MusicViewModel(
                         lyricsTrackId = trackId
                         loadLyrics(trackId, current?.second)
                     }
+                }
+        }
+        viewModelScope.launch {
+            // Records a play when a track actually starts sounding, not when it is merely queued.
+            hub.state
+                .map { state -> if (state.isPlaying) state.currentTrack?.id else null }
+                .distinctUntilChanged()
+                .collect { playedId ->
+                    if (playedId == null) return@collect
+                    val track = hub.state.value.currentTrack ?: return@collect
+                    recentPlaysRepository.record(track)
                 }
         }
     }
@@ -279,6 +301,13 @@ class MusicViewModel(
 
     fun movePlaylistTrack(id: String, fromIndex: Int, toIndex: Int) {
         viewModelScope.launch { playlistRepository.moveTrack(id, fromIndex, toIndex) }
+    }
+
+    // ---- Favorites ----
+
+    fun toggleFavorite() {
+        val track = playback.value.currentTrack ?: return
+        viewModelScope.launch { favoritesRepository.toggle(track) }
     }
 
     // ---- Lyrics ----
@@ -506,6 +535,8 @@ class MusicViewModel(
                     connection = app.container.playbackConnection,
                     playlistRepository = app.container.playlistRepository,
                     trackRecords = app.container.trackRecords,
+                    favoritesRepository = app.container.favoritesRepository,
+                    recentPlaysRepository = app.container.recentPlaysRepository,
                     lyricsStore = app.container.lyricsStore,
                     coverStore = app.container.coverStore,
                     libraryPreferences = app.container.libraryPreferences,

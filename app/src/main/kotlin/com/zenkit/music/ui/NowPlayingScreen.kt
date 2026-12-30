@@ -101,6 +101,8 @@ fun NowPlayingScreen(
     onClearLyrics: () -> Unit,
     onRequestCoverPick: (Long) -> Unit,
     onResetCover: (Long) -> Unit,
+    isFavorite: Boolean = false,
+    onToggleFavorite: () -> Unit = {},
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
@@ -176,6 +178,17 @@ fun NowPlayingScreen(
                         )
                     }
                 }
+                RoundIconButton(
+                    glyph = if (isFavorite) MusicGlyph.HeartFilled else MusicGlyph.Heart,
+                    contentDescription = stringResource(
+                        if (isFavorite) R.string.cd_unfavorite else R.string.cd_favorite,
+                    ),
+                    onClick = onToggleFavorite,
+                    background = Color.Transparent,
+                    tint = if (isFavorite) scheme.primary else scheme.onBackground,
+                    size = 44.dp,
+                    iconSize = 22.dp,
+                )
                 RoundIconButton(
                     glyph = MusicGlyph.Queue,
                     contentDescription = stringResource(R.string.cd_queue),

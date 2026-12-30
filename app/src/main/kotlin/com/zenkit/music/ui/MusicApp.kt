@@ -49,6 +49,8 @@ fun MusicApp(viewModel: MusicViewModel) {
     val library by viewModel.library.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val storedTracks by viewModel.storedTracks.collectAsStateWithLifecycle()
+    val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
+    val recentIds by viewModel.recentIds.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
@@ -200,6 +202,8 @@ fun MusicApp(viewModel: MusicViewModel) {
                     ui = ui,
                     library = library,
                     playlists = playlists,
+                    favoriteEntries = TrackEntries.resolve(favoriteIds, library.tracks, storedTracks),
+                    recentEntries = TrackEntries.resolve(recentIds, library.tracks, storedTracks),
                     playback = playback,
                     onTab = viewModel::selectTab,
                     onQuery = viewModel::setQuery,
@@ -268,6 +272,8 @@ fun MusicApp(viewModel: MusicViewModel) {
                     coverLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 onResetCover = viewModel::clearCustomCover,
+                isFavorite = playback.currentTrack?.id in favoriteIds,
+                onToggleFavorite = viewModel::toggleFavorite,
             )
         }
 

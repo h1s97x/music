@@ -152,4 +152,13 @@
     <string name="playback_channel_description">현재 재생 중인 노래와 재생 제어를 표시합니다</string>
     <string name="notification_previous">이전 곡</string>
     <string name="notification_next">다음 곡</string>
+
+    <string name="tab_favorites">즐겨찾기</string>
+    <string name="tab_recent">최근 재생</string>
+    <string name="favorites_empty_title">즐겨찾기가 없습니다</string>
+    <string name="favorites_empty_desc">재생 화면에서 하트를 눌러 좋아하는 노래를 여기에 모아 보세요.</string>
+    <string name="recent_empty_title">재생 기록이 없습니다</string>
+    <string name="recent_empty_desc">재생한 노래가 최신순으로 표시됩니다.</string>
+    <string name="cd_favorite">즐겨찾기에 추가</string>
+    <string name="cd_unfavorite">즐겨찾기에서 삭제</string>
 </resources>

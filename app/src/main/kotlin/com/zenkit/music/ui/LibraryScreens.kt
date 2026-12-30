@@ -21,6 +21,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -63,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -70,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -88,6 +92,8 @@ import com.zenkit.music.domain.library.Artist
 import com.zenkit.music.domain.library.Folder
 import com.zenkit.music.domain.library.LibrarySearch
 import com.zenkit.music.domain.library.LibrarySnapshot
+import com.zenkit.music.domain.library.TrackEntries
+import com.zenkit.music.domain.library.TrackEntry
 import com.zenkit.music.domain.library.TrackSortKey
 import com.zenkit.music.domain.library.TrackSorter
 import com.zenkit.music.domain.model.Track
@@ -113,6 +119,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 
 private val ListBottomPadding = 132.dp
+private val MinTabWidth = 76.dp
 private val TabularNumbers = "tnum"
 
 @Composable
@@ -180,7 +187,18 @@ fun PillButton(
     }
 }
 
-private enum class HomeContent { Permission, Loading, Empty, Songs, Albums, Artists, Folders, Playlists }
+private enum class HomeContent {
+    Permission,
+    Loading,
+    Empty,
+    Songs,
+    Albums,
+    Artists,
+    Folders,
+    Playlists,
+    Favorites,
+    Recent,
+}
 
 private fun contentOrder(content: HomeContent): Int = when (content) {
     HomeContent.Songs -> 0
@@ -188,6 +206,8 @@ private fun contentOrder(content: HomeContent): Int = when (content) {
     HomeContent.Artists -> 2
     HomeContent.Folders -> 3
     HomeContent.Playlists -> 4
+    HomeContent.Favorites -> 5
+    HomeContent.Recent -> 6
     else -> -1
 }
 
@@ -196,6 +216,8 @@ fun LibraryHome(
     ui: LibraryUiState,
     library: LibrarySnapshot,
     playlists: List<Playlist>,
+    favoriteEntries: List<TrackEntry>,
+    recentEntries: List<TrackEntry>,
     playback: PlaybackUiState,
     onTab: (LibraryTab) -> Unit,
     onQuery: (String) -> Unit,
@@ -213,9 +235,15 @@ fun LibraryHome(
     onCreatePlaylist: (String) -> Unit,
 ) {
     val colors = MusicDesign.colors
+    // Collections keep their own records, so they stay visible even when the scan finds nothing.
+    val collectionTab = ui.tab == LibraryTab.PLAYLISTS || ui.tab == LibraryTab.FAVORITES || ui.tab == LibraryTab.RECENT
     val content = when {
         !ui.permissionGranted -> HomeContent.Permission
-        ui.tab == LibraryTab.PLAYLISTS && !(ui.loading && library.isEmpty) -> HomeContent.Playlists
+        collectionTab && !(ui.loading && library.isEmpty) -> when (ui.tab) {
+            LibraryTab.FAVORITES -> HomeContent.Favorites
+            LibraryTab.RECENT -> HomeContent.Recent
+            else -> HomeContent.Playlists
+        }
         ui.loading && library.isEmpty -> HomeContent.Loading
         library.isEmpty -> HomeContent.Empty
         else -> when (ui.tab) {
@@ -224,6 +252,8 @@ fun LibraryHome(
             LibraryTab.ARTISTS -> HomeContent.Artists
             LibraryTab.FOLDERS -> HomeContent.Folders
             LibraryTab.PLAYLISTS -> HomeContent.Playlists
+            LibraryTab.FAVORITES -> HomeContent.Favorites
+            LibraryTab.RECENT -> HomeContent.Recent
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -306,6 +336,24 @@ fun LibraryHome(
                             query = ui.query,
                             onOpenPlaylist = onOpenPlaylist,
                             onCreatePlaylist = onCreatePlaylist,
+                        )
+                        HomeContent.Favorites -> CollectionTab(
+                            entries = favoriteEntries,
+                            query = ui.query,
+                            playback = playback,
+                            glyph = MusicGlyph.Heart,
+                            emptyTitle = stringResource(R.string.favorites_empty_title),
+                            emptyDesc = stringResource(R.string.favorites_empty_desc),
+                            onPlayTracks = onPlayTracks,
+                        )
+                        HomeContent.Recent -> CollectionTab(
+                            entries = recentEntries,
+                            query = ui.query,
+                            playback = playback,
+                            glyph = MusicGlyph.Timer,
+                            emptyTitle = stringResource(R.string.recent_empty_title),
+                            emptyDesc = stringResource(R.string.recent_empty_desc),
+                            onPlayTracks = onPlayTracks,
                         )
                     }
                 }
@@ -431,7 +479,9 @@ private fun TabBar(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
     val colors = MusicDesign.colors
     val haptics = rememberMusicHaptics()
     val tabs = LibraryTab.entries
-    BoxWithConstraints(
+    val density = LocalDensity.current
+    val scrollState = rememberScrollState()
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)
@@ -439,46 +489,58 @@ private fun TabBar(selected: LibraryTab, onSelect: (LibraryTab) -> Unit) {
             .background(colors.tabTrack)
             .padding(4.dp),
     ) {
-        val segment = maxWidth / tabs.size
-        val indicatorOffset by animateDpAsState(
-            targetValue = segment * tabs.indexOf(selected).coerceAtLeast(0),
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
-            label = "tabIndicator",
-        )
-        // Sliding pill sits behind the labels and springs to the selected tab.
-        Box(Modifier.matchParentSize()) {
-            Box(
-                modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(segment)
-                    .fillMaxHeight()
-                    .clip(MusicPillShape)
-                    .background(scheme.surface),
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Seven tabs no longer fit a narrow screen, so the strip scrolls instead of squeezing labels.
+            val segment = maxOf(MinTabWidth, maxWidth / tabs.size)
+            val segmentPx = with(density) { segment.toPx() }
+            val viewportPx = with(density) { maxWidth.toPx() }
+            val indicatorOffset by animateDpAsState(
+                targetValue = segment * tabs.indexOf(selected).coerceAtLeast(0),
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+                label = "tabIndicator",
             )
-        }
-        Row(Modifier.fillMaxWidth()) {
-            tabs.forEach { tab ->
-                val active = tab == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(MusicPillShape)
-                        .pressClickable(
-                            haptics = haptics,
-                            pressedScale = 0.94f,
-                            role = Role.Tab,
-                            onClick = { onSelect(tab) },
-                        )
-                        .padding(vertical = 9.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(tabLabelRes(tab)),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (active) scheme.primary else scheme.onSurfaceVariant,
-                        maxLines = 1,
+            LaunchedEffect(selected, segmentPx, viewportPx) {
+                val index = tabs.indexOf(selected).coerceAtLeast(0)
+                val centered = segmentPx * index - (viewportPx - segmentPx) / 2f
+                scrollState.animateScrollTo(centered.toInt().coerceAtLeast(0))
+            }
+            Box(Modifier.horizontalScroll(scrollState).width(segment * tabs.size)) {
+                // Sliding pill sits behind the labels and springs to the selected tab.
+                Box(Modifier.matchParentSize()) {
+                    Box(
+                        modifier = Modifier
+                            .offset(x = indicatorOffset)
+                            .width(segment)
+                            .fillMaxHeight()
+                            .clip(MusicPillShape)
+                            .background(scheme.surface),
                     )
+                }
+                Row(Modifier.width(segment * tabs.size)) {
+                    tabs.forEach { tab ->
+                        val active = tab == selected
+                        Box(
+                            modifier = Modifier
+                                .width(segment)
+                                .clip(MusicPillShape)
+                                .pressClickable(
+                                    haptics = haptics,
+                                    pressedScale = 0.94f,
+                                    role = Role.Tab,
+                                    onClick = { onSelect(tab) },
+                                )
+                                .padding(vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(tabLabelRes(tab)),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (active) scheme.primary else scheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -491,6 +553,8 @@ private fun tabLabelRes(tab: LibraryTab): Int = when (tab) {
     LibraryTab.ARTISTS -> R.string.tab_artists
     LibraryTab.FOLDERS -> R.string.tab_folders
     LibraryTab.PLAYLISTS -> R.string.tab_playlists
+    LibraryTab.FAVORITES -> R.string.tab_favorites
+    LibraryTab.RECENT -> R.string.tab_recent
 }
 
 private fun sortLabelRes(key: TrackSortKey): Int = when (key) {
@@ -786,18 +850,25 @@ fun TrackRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    available: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val colors = MusicDesign.colors
     val haptics = rememberMusicHaptics()
+    val subtitle = if (available) {
+        TrackText.subtitle(track)
+    } else {
+        stringResource(R.string.track_missing_subtitle, TrackText.subtitle(track))
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(MusicRowShape)
-            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
+            .pressClickable(haptics = haptics, enabled = available, pressedScale = 0.98f, onClick = onClick)
             .background(if (isCurrent) scheme.primaryContainer else scheme.surface)
             .border(1.dp, if (isCurrent) colors.selectedBorder else colors.cardBorder, MusicRowShape)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .alpha(if (available) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AlbumArt(albumId = track.albumId, size = 46.dp, corner = 12.dp)
@@ -813,7 +884,7 @@ fun TrackRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = TrackText.subtitle(track),
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -834,6 +905,97 @@ fun TrackRow(
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TabularNumbers),
             color = scheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Favorites and recently played: ordered records that stay listed (greyed) when the file is gone. */
+@Composable
+private fun CollectionTab(
+    entries: List<TrackEntry>,
+    query: String,
+    playback: PlaybackUiState,
+    glyph: MusicGlyph,
+    emptyTitle: String,
+    emptyDesc: String,
+    onPlayTracks: (List<Track>, Int) -> Unit,
+) {
+    if (entries.isEmpty()) {
+        CollectionEmptyCard(glyph = glyph, title = emptyTitle, desc = emptyDesc)
+        return
+    }
+    val filtered = remember(entries, query) {
+        val matched = LibrarySearch.filterTracks(entries.map { it.track }, query).mapTo(HashSet()) { it.id }
+        entries.filter { it.track.id in matched }
+    }
+    if (filtered.isEmpty() && query.isNotBlank()) {
+        NoResult()
+        return
+    }
+    val playable = remember(filtered) { TrackEntries.available(filtered) }
+    val currentId = playback.currentTrack?.id
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 2.dp, bottom = ListBottomPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item(key = "collection-header") {
+            Text(
+                text = stringResource(R.string.songs_count, filtered.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            )
+        }
+        itemsIndexed(filtered, key = { _, entry -> entry.track.id }) { index, entry ->
+            val track = entry.track
+            TrackRow(
+                track = track,
+                isCurrent = entry.available && track.id == currentId,
+                isPlaying = playback.isPlaying && track.id == currentId,
+                onClick = {
+                    val playableIndex = playable.indexOfFirst { it.id == track.id }
+                    if (playableIndex >= 0) onPlayTracks(playable, playableIndex)
+                },
+                modifier = Modifier.animateItem().staggeredAppear(index = index, key = track.id),
+                available = entry.available,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollectionEmptyCard(glyph: MusicGlyph, title: String, desc: String) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    Box(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MusicLargeShape)
+                .background(scheme.surface)
+                .border(1.dp, colors.cardBorder, MusicLargeShape)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BreathingBadge(glyph = glyph, seed = 5L)
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
+                color = scheme.onSurface,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = desc,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
