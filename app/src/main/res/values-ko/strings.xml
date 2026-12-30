@@ -59,6 +59,15 @@
     <string name="queue_move_down">아래로 이동</string>
     <string name="queue_remove">대기열에서 제거</string>
     <string name="queue_empty">재생 대기열이 비어 있습니다</string>
+    <string name="queue_saved_title">저장된 대기열</string>
+    <string name="queue_save_action">대기열 저장</string>
+    <string name="queue_save_title">현재 대기열 저장</string>
+    <string name="queue_save_hint">대기열 이름 입력</string>
+    <string name="queue_name_empty">이름을 입력하세요</string>
+    <string name="queue_name_duplicate">같은 이름의 대기열이 있습니다</string>
+    <string name="queue_name_full">대기열은 최대 %1$d개입니다</string>
+    <string name="queue_saved_count">%1$d곡</string>
+    <string name="queue_saved_delete">저장된 대기열 삭제</string>
     <string name="mode_repeat_off">순서대로 재생</string>
     <string name="mode_repeat_all">대기열 반복</string>
     <string name="mode_repeat_one">한 곡 반복</string>

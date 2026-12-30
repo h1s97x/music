@@ -56,6 +56,7 @@ fun MusicApp(viewModel: MusicViewModel) {
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
     val customCoverAlbumIds by viewModel.customCoverAlbumIds.collectAsStateWithLifecycle()
     val coverNotice by viewModel.coverNotice.collectAsStateWithLifecycle()
+    val savedQueues by viewModel.savedQueues.collectAsStateWithLifecycle()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -295,10 +296,15 @@ fun MusicApp(viewModel: MusicViewModel) {
         if (ui.queueOpen) {
             QueueSheet(
                 state = playback,
+                savedQueues = savedQueues,
                 onDismiss = viewModel::closeQueue,
                 onSelect = viewModel::playQueuePosition,
                 onMove = viewModel::moveQueueItem,
                 onRemove = viewModel::removeQueueItem,
+                onSaveQueue = viewModel::saveCurrentQueue,
+                onValidateQueueName = viewModel::queueNameError,
+                onSwitchQueue = viewModel::switchToSavedQueue,
+                onDeleteQueue = viewModel::deleteSavedQueue,
             )
         }
     }

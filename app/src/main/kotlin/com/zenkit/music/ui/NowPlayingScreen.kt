@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,8 +34,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +69,9 @@ import com.zenkit.music.R
 import com.zenkit.music.domain.format.TimeFormat
 import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackUiState
+import com.zenkit.music.domain.playback.QueueNameError
 import com.zenkit.music.domain.playback.RepeatMode
+import com.zenkit.music.domain.playback.SavedQueue
 import com.zenkit.music.domain.playback.SleepTimerMode
 import com.zenkit.music.ui.components.AlbumArt
 import com.zenkit.music.ui.components.AnimatedPlayPauseGlyph
@@ -554,18 +559,29 @@ private fun modeSummary(state: PlaybackUiState): String {
 @Composable
 fun QueueSheet(
     state: PlaybackUiState,
+    savedQueues: List<SavedQueue>,
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit,
     onMove: (Int, Int) -> Unit,
     onRemove: (Int) -> Unit,
+    onSaveQueue: (String) -> Unit,
+    onValidateQueueName: (String) -> QueueNameError?,
+    onSwitchQueue: (String) -> Unit,
+    onDeleteQueue: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    var showSaveSheet by remember { mutableStateOf(false) }
     // Play the sheet's exit animation first, then switch the track so the transition never cuts abruptly.
     val hideThenSelect: (Int) -> Unit = { position ->
         scope.launch { sheetState.hide() }.invokeOnCompletion {
             if (!sheetState.isVisible) onSelect(position)
+        }
+    }
+    val hideThenSwitch: (String) -> Unit = { id ->
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            if (!sheetState.isVisible) onSwitchQueue(id)
         }
     }
     ModalBottomSheet(
@@ -598,6 +614,38 @@ fun QueueSheet(
                         color = scheme.onSurfaceVariant,
                     )
                 }
+                Spacer(Modifier.weight(1f))
+                if (state.tracks.isNotEmpty()) {
+                    ToolPill(
+                        text = stringResource(R.string.queue_save_action),
+                        glyph = MusicGlyph.Plus,
+                        onClick = { showSaveSheet = true },
+                    )
+                }
+            }
+            if (savedQueues.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.queue_saved_title),
+                    modifier = Modifier.padding(horizontal = 20.dp).padding(top = 2.dp, bottom = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    savedQueues.forEach { saved ->
+                        SavedQueueChip(
+                            queue = saved,
+                            onClick = { hideThenSwitch(saved.id) },
+                            onDelete = { onDeleteQueue(saved.id) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
             val queueSize = minOf(state.order.size, state.tracks.size)
             LazyColumn(
@@ -639,6 +687,69 @@ fun QueueSheet(
                 }
             }
         }
+    }
+    if (showSaveSheet) {
+        QueueSaveSheet(
+            validate = onValidateQueueName,
+            onConfirm = { name ->
+                onSaveQueue(name)
+                showSaveSheet = false
+            },
+            onDismiss = { showSaveSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun SavedQueueChip(
+    queue: SavedQueue,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val haptics = rememberMusicHaptics()
+    Row(
+        modifier = Modifier
+            .clip(MusicPillShape)
+            .background(scheme.surface)
+            .border(1.dp, colors.cardBorder, MusicPillShape)
+            .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .clip(MusicPillShape)
+                .pressClickable(haptics = haptics, pressedScale = 0.96f, onClick = onClick),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MusicIcon(MusicGlyph.Playlist, Modifier.size(15.dp), tint = scheme.primary)
+            Spacer(Modifier.width(6.dp))
+            Column {
+                Text(
+                    text = queue.name,
+                    modifier = Modifier.widthIn(max = 150.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.queue_saved_count, queue.trackCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+        Spacer(Modifier.width(2.dp))
+        QueueActionButton(
+            glyph = MusicGlyph.Trash,
+            contentDescription = stringResource(R.string.queue_saved_delete),
+            enabled = true,
+            tint = scheme.onSurfaceVariant,
+            onClick = onDelete,
+        )
     }
 }
 

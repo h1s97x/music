@@ -59,6 +59,15 @@
     <string name="queue_move_down">Move down</string>
     <string name="queue_remove">Remove from queue</string>
     <string name="queue_empty">Queue is empty</string>
+    <string name="queue_saved_title">Saved queues</string>
+    <string name="queue_save_action">Save queue</string>
+    <string name="queue_save_title">Save current queue</string>
+    <string name="queue_save_hint">Name this queue</string>
+    <string name="queue_name_empty">Name can\'t be empty</string>
+    <string name="queue_name_duplicate">A queue with this name exists</string>
+    <string name="queue_name_full">Up to %1$d queues</string>
+    <string name="queue_saved_count">%1$d tracks</string>
+    <string name="queue_saved_delete">Delete saved queue</string>
     <string name="mode_repeat_off">Play in order</string>
     <string name="mode_repeat_all">Loop queue</string>
     <string name="mode_repeat_one">Repeat one</string>

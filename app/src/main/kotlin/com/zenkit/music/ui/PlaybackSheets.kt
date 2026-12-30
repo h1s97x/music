@@ -11,17 +11,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -29,8 +34,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,14 +46,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.zenkit.music.R
 import com.zenkit.music.domain.playback.Equalizer
 import com.zenkit.music.domain.playback.EqualizerCurves
 import com.zenkit.music.domain.playback.EqualizerPreset
 import com.zenkit.music.domain.playback.EqualizerSettings
+import com.zenkit.music.domain.playback.QueueLibrary
+import com.zenkit.music.domain.playback.QueueNameError
 import com.zenkit.music.domain.playback.SleepTimer
 import com.zenkit.music.domain.playback.SleepTimerMode
 import com.zenkit.music.domain.playback.SleepTimerState
@@ -59,6 +72,8 @@ import com.zenkit.music.ui.theme.MusicPillShape
 import com.zenkit.music.ui.theme.MusicSmallShape
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+private val TabularNumbers = "tnum"
 
 /** Compact pill action used in the now-playing tools row. */
 @Composable
@@ -308,6 +323,121 @@ fun EqualizerSheet(
                             inactiveTrackColor = scheme.surfaceVariant,
                         ),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun queueNameErrorText(error: QueueNameError): String = when (error) {
+    QueueNameError.EMPTY -> stringResource(R.string.queue_name_empty)
+    QueueNameError.DUPLICATE -> stringResource(R.string.queue_name_duplicate)
+    QueueNameError.FULL -> stringResource(R.string.queue_name_full, QueueLibrary.MAX_QUEUES)
+}
+
+private fun showQueueError(error: QueueNameError?, attempted: Boolean, text: String): Boolean =
+    error != null && (attempted || error == QueueNameError.DUPLICATE || error == QueueNameError.FULL || text.isNotEmpty())
+
+/** Names and saves the current playback queue into the saved-queue library. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QueueSaveSheet(
+    validate: (String) -> QueueNameError?,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val colors = MusicDesign.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var text by remember { mutableStateOf("") }
+    var attempted by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val error = validate(text)
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val attempt = {
+        attempted = true
+        if (validate(text) == null) onConfirm(QueueLibrary.sanitizeName(text))
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = scheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 18.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.queue_save_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onSurface,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MusicPillShape)
+                    .background(scheme.surface)
+                    .border(
+                        1.dp,
+                        if (showQueueError(error, attempted, text)) scheme.error else colors.cardBorder,
+                        MusicPillShape,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it.take(QueueLibrary.MAX_NAME_LENGTH) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface),
+                    cursorBrush = SolidColor(scheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { attempt() }),
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester).padding(vertical = 12.dp),
+                    decorationBox = { inner ->
+                        Box {
+                            if (text.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.queue_save_hint),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = scheme.onSurfaceVariant,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+                Text(
+                    text = "${text.length}/${QueueLibrary.MAX_NAME_LENGTH}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = TabularNumbers),
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            if (showQueueError(error, attempted, text) && error != null) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = queueNameErrorText(error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.error,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PillButton(text = stringResource(R.string.action_ok), onClick = { attempt() })
+            }
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.action_cancel), color = scheme.onSurfaceVariant)
                 }
             }
         }

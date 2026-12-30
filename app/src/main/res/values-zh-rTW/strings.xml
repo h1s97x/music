@@ -59,6 +59,15 @@
     <string name="queue_move_down">下移</string>
     <string name="queue_remove">從佇列移除</string>
     <string name="queue_empty">播放佇列為空</string>
+    <string name="queue_saved_title">已儲存的佇列</string>
+    <string name="queue_save_action">儲存佇列</string>
+    <string name="queue_save_title">儲存目前佇列</string>
+    <string name="queue_save_hint">為佇列命名</string>
+    <string name="queue_name_empty">名稱不能為空</string>
+    <string name="queue_name_duplicate">已有同名佇列</string>
+    <string name="queue_name_full">最多儲存 %1$d 個佇列</string>
+    <string name="queue_saved_count">%1$d 首</string>
+    <string name="queue_saved_delete">刪除已儲存佇列</string>
     <string name="mode_repeat_off">循序播放</string>
     <string name="mode_repeat_all">清單循環</string>
     <string name="mode_repeat_one">單曲循環</string>
