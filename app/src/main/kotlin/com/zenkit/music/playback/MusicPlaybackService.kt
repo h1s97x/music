@@ -32,6 +32,7 @@ import com.zenkit.music.domain.playback.QueueState
 import com.zenkit.music.domain.playback.QueueTransition
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimer
+import com.zenkit.music.domain.playback.SleepTimerFade
 import com.zenkit.music.domain.playback.SleepTimerState
 import com.zenkit.music.widget.MusicWidget
 import java.util.Random
@@ -68,9 +69,11 @@ class MusicPlaybackService : MediaSessionService() {
     private val sleepTimerTicker = object : Runnable {
         override fun run() {
             if (!sleepTimer.isActive) return
-            if (sleepTimer.isExpired(SystemClock.elapsedRealtime())) {
+            val now = SystemClock.elapsedRealtime()
+            if (sleepTimer.isExpired(now)) {
                 pauseForSleepTimer()
             } else {
+                applySleepVolume(sleepTimer.remainingMs(now))
                 handler.postDelayed(this, SLEEP_TIMER_TICK_MS)
             }
         }
@@ -321,14 +324,27 @@ class MusicPlaybackService : MediaSessionService() {
         sleepTimer = SleepTimer.start(mode, SystemClock.elapsedRealtime())
         handler.removeCallbacks(sleepTimerTicker)
         if (sleepTimer.isActive) handler.postDelayed(sleepTimerTicker, SLEEP_TIMER_TICK_MS)
+        applySleepVolume(sleepTimer.remainingMs(SystemClock.elapsedRealtime()))
         if (sleepTimer.isExpired(SystemClock.elapsedRealtime())) pauseForSleepTimer()
         publish()
+    }
+
+    /**
+     * Applies the sleep fade: inside the last [SleepTimerFade.FADE_WINDOW_MS] the player volume
+     * ramps down, and once no deadline is running it is restored to full so a later resume is
+     * never silent.
+     */
+    private fun applySleepVolume(remainingMs: Long?) {
+        val exo = player ?: return
+        val target = SleepTimerFade.volume(remainingMs) ?: 1f
+        if (exo.volume != target) exo.volume = target
     }
 
     /** Stops playback once the sleep timer fires and returns the timer row to the idle state. */
     private fun pauseForSleepTimer() {
         sleepTimer = SleepTimer.clear()
         handler.removeCallbacks(sleepTimerTicker)
+        applySleepVolume(null)
         val exo = player
         if (exo != null && exo.isPlaying) exo.pause()
         publish()
@@ -343,6 +359,7 @@ class MusicPlaybackService : MediaSessionService() {
         if (!sleepTimer.endOfTrack) return false
         sleepTimer = SleepTimer.clear()
         handler.removeCallbacks(sleepTimerTicker)
+        applySleepVolume(null)
         val exo = player
         if (exo != null && exo.isPlaying) exo.pause()
         publish()
@@ -543,7 +560,7 @@ class MusicPlaybackService : MediaSessionService() {
         const val CHANNEL_ID = "music_playback"
         private const val SAVE_INTERVAL_MS = 5_000L
         private const val WIDGET_PROGRESS_INTERVAL_MS = 1_000L
-        private const val SLEEP_TIMER_TICK_MS = 1_000L
+        private const val SLEEP_TIMER_TICK_MS = 250L
         private const val RESTART_THRESHOLD_MS = 3_000L
         private const val END_TOLERANCE_MS = 100L
     }
