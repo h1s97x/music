@@ -118,6 +118,7 @@
     <string name="playlist_remove_track">プレイリストから削除</string>
     <string name="action_rename">名前を変更</string>
     <string name="action_delete">削除</string>
+    <string name="track_missing_subtitle">%1$s · ファイルなし</string>
 
     <string name="lyrics_title">歌詞</string>
     <string name="lyrics_import">歌詞を読み込む</string>

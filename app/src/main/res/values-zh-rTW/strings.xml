@@ -118,6 +118,7 @@
     <string name="playlist_remove_track">移出歌單</string>
     <string name="action_rename">重新命名</string>
     <string name="action_delete">刪除</string>
+    <string name="track_missing_subtitle">%1$s · 檔案已失效</string>
 
     <string name="lyrics_title">歌詞</string>
     <string name="lyrics_import">匯入歌詞</string>

@@ -41,12 +41,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zenkit.music.R
 import com.zenkit.music.domain.format.AudioPermissionRules
+import com.zenkit.music.domain.library.TrackEntries
 
 @Composable
 fun MusicApp(viewModel: MusicViewModel) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
     val library by viewModel.library.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val storedTracks by viewModel.storedTracks.collectAsStateWithLifecycle()
     val playback by viewModel.playback.collectAsStateWithLifecycle()
     val positionMs by viewModel.positionMs.collectAsStateWithLifecycle()
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
@@ -181,12 +183,14 @@ fun MusicApp(viewModel: MusicViewModel) {
                         PlaylistDetail(
                             playlist = playlist,
                             playlists = playlists,
+                            entries = TrackEntries.resolve(playlist.trackIds, library.tracks, storedTracks),
                             tracks = library.tracks,
                             playback = playback,
                             onBack = viewModel::closeDetail,
                             onPlay = viewModel::playTracks,
                             onRemoveTrack = { trackId -> viewModel.removeTrackFromPlaylist(playlist.id, trackId) },
                             onAddTracks = { ids -> viewModel.addTracksToPlaylist(playlist.id, ids) },
+                            onMoveTrack = { from, to -> viewModel.movePlaylistTrack(playlist.id, from, to) },
                             onRename = { name -> viewModel.renamePlaylist(playlist.id, name) },
                             onDelete = { viewModel.deletePlaylist(playlist.id) },
                         )

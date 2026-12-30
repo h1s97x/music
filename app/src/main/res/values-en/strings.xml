@@ -118,6 +118,7 @@
     <string name="playlist_remove_track">Remove from playlist</string>
     <string name="action_rename">Rename</string>
     <string name="action_delete">Delete</string>
+    <string name="track_missing_subtitle">%1$s · file unavailable</string>
 
     <string name="lyrics_title">Lyrics</string>
     <string name="lyrics_import">Import lyrics</string>

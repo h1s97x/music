@@ -118,6 +118,7 @@
     <string name="playlist_remove_track">재생목록에서 제거</string>
     <string name="action_rename">이름 변경</string>
     <string name="action_delete">삭제</string>
+    <string name="track_missing_subtitle">%1$s · 파일 없음</string>
 
     <string name="lyrics_title">가사</string>
     <string name="lyrics_import">가사 불러오기</string>

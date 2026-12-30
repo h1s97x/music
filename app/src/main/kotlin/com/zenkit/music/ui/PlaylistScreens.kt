@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -57,6 +58,8 @@ import com.zenkit.music.R
 import com.zenkit.music.domain.format.TimeFormat
 import com.zenkit.music.domain.format.TrackText
 import com.zenkit.music.domain.library.LibrarySearch
+import com.zenkit.music.domain.library.TrackEntries
+import com.zenkit.music.domain.library.TrackEntry
 import com.zenkit.music.domain.model.Track
 import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playlist.Playlist
@@ -314,12 +317,14 @@ private fun DestructivePillButton(text: String, onClick: () -> Unit, modifier: M
 fun PlaylistDetail(
     playlist: Playlist,
     playlists: List<Playlist>,
+    entries: List<TrackEntry>,
     tracks: List<Track>,
     playback: PlaybackUiState,
     onBack: () -> Unit,
     onPlay: (List<Track>, Int) -> Unit,
     onRemoveTrack: (Long) -> Unit,
     onAddTracks: (List<Long>) -> Unit,
+    onMoveTrack: (Int, Int) -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -328,7 +333,8 @@ fun PlaylistDetail(
     var showRename by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
     var showPicker by remember { mutableStateOf(false) }
-    val resolved = remember(playlist.trackIds, tracks) { PlaylistOps.resolveTracks(playlist.trackIds, tracks) }
+    // Records whose file disappeared stay in the list (greyed out) and are skipped when playing.
+    val playable = remember(entries) { TrackEntries.available(entries) }
     val currentId = playback.currentTrack?.id
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(
@@ -396,7 +402,7 @@ fun PlaylistDetail(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.playlist_track_count, resolved.size),
+                        text = stringResource(R.string.playlist_track_count, entries.size),
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )
@@ -407,7 +413,7 @@ fun PlaylistDetail(
                     ) {
                         PillButton(
                             text = stringResource(R.string.play_all),
-                            onClick = { if (resolved.isNotEmpty()) onPlay(resolved, 0) },
+                            onClick = { if (playable.isNotEmpty()) onPlay(playable, 0) },
                             glyph = MusicGlyph.Play,
                         )
                         OutlinePillButton(
@@ -418,18 +424,29 @@ fun PlaylistDetail(
                     }
                 }
             }
-            if (resolved.isEmpty()) {
+            if (entries.isEmpty()) {
                 item(key = "playlist-empty") {
                     PlaylistEmptySongsCard(onAdd = { showPicker = true })
                 }
             } else {
-                itemsIndexed(resolved, key = { _, track -> track.id }) { index, track ->
+                itemsIndexed(entries, key = { _, entry -> entry.track.id }) { index, entry ->
+                    val track = entry.track
+                    // Positions follow the stored id order, so a dropped record cannot shift a move.
+                    val position = playlist.trackIds.indexOf(track.id)
                     PlaylistTrackRow(
                         track = track,
-                        isCurrent = track.id == currentId,
+                        available = entry.available,
+                        isCurrent = entry.available && track.id == currentId,
                         isPlaying = playback.isPlaying && track.id == currentId,
-                        onClick = { onPlay(resolved, index) },
+                        canMoveUp = position > 0,
+                        canMoveDown = position >= 0 && position < playlist.trackIds.lastIndex,
+                        onClick = {
+                            val playableIndex = playable.indexOfFirst { it.id == track.id }
+                            if (playableIndex >= 0) onPlay(playable, playableIndex)
+                        },
                         onRemove = { onRemoveTrack(track.id) },
+                        onMoveUp = { onMoveTrack(position, position - 1) },
+                        onMoveDown = { onMoveTrack(position, position + 1) },
                         modifier = Modifier.animateItem().staggeredAppear(index = index, key = track.id),
                     )
                 }
@@ -510,23 +527,34 @@ private fun PlaylistEmptySongsCard(onAdd: () -> Unit) {
 @Composable
 private fun PlaylistTrackRow(
     track: Track,
+    available: Boolean,
     isCurrent: Boolean,
     isPlaying: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
     onClick: () -> Unit,
     onRemove: () -> Unit,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val colors = MusicDesign.colors
     val haptics = rememberMusicHaptics()
+    val subtitle = if (available) {
+        TrackText.subtitle(track)
+    } else {
+        stringResource(R.string.track_missing_subtitle, TrackText.subtitle(track))
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(MusicRowShape)
-            .pressClickable(haptics = haptics, pressedScale = 0.98f, onClick = onClick)
+            .pressClickable(haptics = haptics, enabled = available, pressedScale = 0.98f, onClick = onClick)
             .background(if (isCurrent) scheme.primaryContainer else scheme.surface)
             .border(1.dp, if (isCurrent) colors.selectedBorder else colors.cardBorder, MusicRowShape)
-            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+            .alpha(if (available) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AlbumArt(albumId = track.albumId, size = 46.dp, corner = 12.dp)
@@ -542,7 +570,7 @@ private fun PlaylistTrackRow(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = TrackText.subtitle(track),
+                text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
                 maxLines = 1,
@@ -564,6 +592,28 @@ private fun PlaylistTrackRow(
             color = scheme.onSurfaceVariant,
         )
         Spacer(Modifier.width(2.dp))
+        if (canMoveUp) {
+            RoundIconButton(
+                glyph = MusicGlyph.ArrowUp,
+                contentDescription = stringResource(R.string.queue_move_up),
+                onClick = onMoveUp,
+                size = 34.dp,
+                iconSize = 14.dp,
+                tint = scheme.onSurfaceVariant,
+                background = Color.Transparent,
+            )
+        }
+        if (canMoveDown) {
+            RoundIconButton(
+                glyph = MusicGlyph.ArrowDown,
+                contentDescription = stringResource(R.string.queue_move_down),
+                onClick = onMoveDown,
+                size = 34.dp,
+                iconSize = 14.dp,
+                tint = scheme.onSurfaceVariant,
+                background = Color.Transparent,
+            )
+        }
         RoundIconButton(
             glyph = MusicGlyph.Close,
             contentDescription = stringResource(R.string.playlist_remove_track),

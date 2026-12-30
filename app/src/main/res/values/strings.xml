@@ -127,6 +127,7 @@
     <string name="playlist_remove_track">移出歌单</string>
     <string name="action_rename">重命名</string>
     <string name="action_delete">删除</string>
+    <string name="track_missing_subtitle">%1$s · 文件已失效</string>
 
     <!-- 歌词 -->
     <string name="lyrics_title">歌词</string>

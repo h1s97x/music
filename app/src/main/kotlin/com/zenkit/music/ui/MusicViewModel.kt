@@ -20,10 +20,12 @@ import com.zenkit.music.data.CoverStore
 import com.zenkit.music.data.LibraryPreferences
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MusicRepository
-import com.zenkit.music.data.PlaylistPreferences
+import com.zenkit.music.data.PlaylistRepository
+import com.zenkit.music.data.TrackRecordStore
 import com.zenkit.music.domain.format.AudioPermissionRules
 import com.zenkit.music.domain.library.LibrarySnapshot
 import com.zenkit.music.domain.library.SortPreference
+import com.zenkit.music.domain.library.StoredTrack
 import com.zenkit.music.domain.library.TrackSortKey
 import com.zenkit.music.domain.lyrics.LrcParser
 import com.zenkit.music.domain.lyrics.Lyrics
@@ -34,7 +36,6 @@ import com.zenkit.music.domain.playback.PlaybackUiState
 import com.zenkit.music.domain.playback.RepeatMode
 import com.zenkit.music.domain.playback.SleepTimerMode
 import com.zenkit.music.domain.playlist.Playlist
-import com.zenkit.music.domain.playlist.PlaylistOps
 import com.zenkit.music.playback.MediaItemMapper
 import com.zenkit.music.playback.PlaybackCommand
 import com.zenkit.music.playback.PlaybackConnection
@@ -44,17 +45,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
 import kotlin.coroutines.resume
 
 enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS }
@@ -97,7 +99,8 @@ class MusicViewModel(
     private val repository: MusicRepository,
     private val hub: PlaybackHub,
     private val connection: PlaybackConnection,
-    private val playlistPreferences: PlaylistPreferences,
+    private val playlistRepository: PlaylistRepository,
+    private val trackRecords: TrackRecordStore,
     private val lyricsStore: LyricsStore,
     private val coverStore: CoverStore,
     private val libraryPreferences: LibraryPreferences,
@@ -110,8 +113,12 @@ class MusicViewModel(
     val library: StateFlow<LibrarySnapshot> = repository.library
     val playback: StateFlow<PlaybackUiState> = hub.state
 
-    private val _playlists = MutableStateFlow(playlistPreferences.load())
-    val playlists: StateFlow<List<Playlist>> = _playlists.asStateFlow()
+    val playlists: StateFlow<List<Playlist>> = playlistRepository.playlists
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Metadata snapshots so collections can still show a record for a file that disappeared. */
+    val storedTracks: StateFlow<List<StoredTrack>> = trackRecords.records
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
@@ -133,6 +140,7 @@ class MusicViewModel(
         val granted = hasAudioPermission()
         _ui.update { it.copy(permissionGranted = granted) }
         if (granted) refresh()
+        viewModelScope.launch { playlistRepository.migrateLegacy() }
         viewModelScope.launch {
             while (isActive) {
                 delay(POSITION_TICK_MS)
@@ -186,6 +194,8 @@ class MusicViewModel(
         viewModelScope.launch {
             _ui.update { it.copy(loading = true, permissionGranted = true) }
             runCatching { repository.refresh() }
+            // Keeps the snapshots behind playlists, favorites and recent plays in step with the scan.
+            runCatching { trackRecords.sync(repository.library.value.tracks) }
             _ui.update { it.copy(loading = false, scannedOnce = true) }
         }
     }
@@ -243,33 +253,32 @@ class MusicViewModel(
     // ---- Playlists ----
 
     fun createPlaylist(name: String, trackIds: List<Long> = emptyList()) {
-        updatePlaylists { PlaylistOps.create(it, UUID.randomUUID().toString(), name, trackIds) }
+        viewModelScope.launch { playlistRepository.create(name, trackIds) }
     }
 
     fun renamePlaylist(id: String, name: String) {
-        updatePlaylists { PlaylistOps.rename(it, id, name) }
+        viewModelScope.launch { playlistRepository.rename(id, name) }
     }
 
     fun deletePlaylist(id: String) {
-        updatePlaylists { PlaylistOps.delete(it, id) }
+        viewModelScope.launch { playlistRepository.delete(id) }
         _ui.update { if (it.openPlaylistId == id) it.copy(openPlaylistId = null) else it }
     }
 
     fun addTracksToPlaylist(id: String, trackIds: List<Long>) {
-        updatePlaylists { PlaylistOps.addTracks(it, id, trackIds) }
+        viewModelScope.launch {
+            // Snapshot first so the entry keeps its metadata even if the file disappears later.
+            trackRecords.remember(library.value.tracks.filter { it.id in trackIds })
+            playlistRepository.addTracks(id, trackIds)
+        }
     }
 
     fun removeTrackFromPlaylist(id: String, trackId: Long) {
-        updatePlaylists { PlaylistOps.removeTrack(it, id, trackId) }
+        viewModelScope.launch { playlistRepository.removeTrack(id, trackId) }
     }
 
-    private fun updatePlaylists(transform: (List<Playlist>) -> List<Playlist>) {
-        val current = _playlists.value
-        val next = transform(current)
-        if (next != current) {
-            _playlists.value = next
-            playlistPreferences.save(next)
-        }
+    fun movePlaylistTrack(id: String, fromIndex: Int, toIndex: Int) {
+        viewModelScope.launch { playlistRepository.moveTrack(id, fromIndex, toIndex) }
     }
 
     // ---- Lyrics ----
@@ -495,7 +504,8 @@ class MusicViewModel(
                     repository = app.container.repository,
                     hub = app.container.hub,
                     connection = app.container.playbackConnection,
-                    playlistPreferences = app.container.playlistPreferences,
+                    playlistRepository = app.container.playlistRepository,
+                    trackRecords = app.container.trackRecords,
                     lyricsStore = app.container.lyricsStore,
                     coverStore = app.container.coverStore,
                     libraryPreferences = app.container.libraryPreferences,
