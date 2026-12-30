@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kover)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -34,13 +35,23 @@ android {
     }
 }
 
+ksp {
+    // Exported schemas live in app/schemas so future Room migrations can be verified against them.
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.bundles.lifecycle)
     implementation(libs.coroutines.android)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    implementation(libs.palette)
     implementation(libs.zenkit.common)
+
+    ksp(libs.room.compiler)
 
     testImplementation(kotlin("test-junit"))
 }
