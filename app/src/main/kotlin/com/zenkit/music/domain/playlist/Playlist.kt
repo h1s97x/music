@@ -52,6 +52,17 @@ object PlaylistOps {
             if (playlist.id == id) playlist.copy(trackIds = playlist.trackIds.filterNot { it == trackId }) else playlist
         }
 
+    /** Moves the track at [fromIndex] to [toIndex] inside one playlist; out-of-range moves are ignored. */
+    fun moveTrack(playlists: List<Playlist>, id: String, fromIndex: Int, toIndex: Int): List<Playlist> =
+        playlists.map { playlist ->
+            if (playlist.id != id) return@map playlist
+            val ids = playlist.trackIds
+            if (fromIndex !in ids.indices || toIndex !in ids.indices || fromIndex == toIndex) return@map playlist
+            val moved = ids.toMutableList()
+            moved.add(toIndex, moved.removeAt(fromIndex))
+            playlist.copy(trackIds = moved)
+        }
+
     /** Resolves stored ids against the scanned library in playlist order, skipping tracks that disappeared. */
     fun resolveTracks(trackIds: List<Long>, tracks: List<Track>): List<Track> {
         if (trackIds.isEmpty() || tracks.isEmpty()) return emptyList()
