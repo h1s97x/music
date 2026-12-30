@@ -14,6 +14,7 @@ The format is based on Keep a Changelog.
 
 ### 变更
 
+- 版本号升至 `0.0.3`（`VERSION_NAME=0.0.3`，`VERSION_CODE=3`），只改 `gradle.properties`，包名与 `zenkitCommon` 依赖未动。
 - 重构切歌逻辑：播放 / 跳播 / 队列重排 / 移除统一经服务命令处理，重排通过 `QueueOrderSync` 计算最小移动并镜像到播放器（`QueueOrderSyncTest` 9 项单测覆盖随机排列还原）；「播完当前曲目」睡眠定时改为仅在该模式选择时临时启用曲末暂停并强制不循环，其余时间保持无缝衔接，二者不再冲突。
 - 队列快照按自然顺序还原曲目列表，保存 / 恢复 / 切换共用同一安装路径，冷启动恢复仍保持暂停。
 
