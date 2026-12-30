@@ -23,6 +23,8 @@ class FakeKeyValueStore : KeyValueStore {
         removeCount++
         values.remove(key)
     }
+
+    override fun keys(): Set<String> = values.keys.toSet()
 }
 
 class FakeSharedPreferences : SharedPreferences {

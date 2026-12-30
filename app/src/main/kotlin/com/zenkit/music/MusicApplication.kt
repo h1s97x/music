@@ -8,6 +8,7 @@ import com.zenkit.music.data.EqualizerPreferences
 import com.zenkit.music.data.FavoritesRepository
 import com.zenkit.music.data.KeyValueStore
 import com.zenkit.music.data.LibraryPreferences
+import com.zenkit.music.data.LyricsFileStore
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MediaStoreAudioSource
 import com.zenkit.music.data.MusicRepository
@@ -30,6 +31,7 @@ class AppContainer(context: Context) {
     val libraryPreferences = LibraryPreferences(keyValueStore)
     val playlistPreferences = PlaylistPreferences(keyValueStore)
     val lyricsStore = LyricsStore(keyValueStore)
+    val lyricsFileStore = LyricsFileStore(appContext)
     val coverStore = CoverStore(appContext)
     val hub = PlaybackHub()
     val repository = MusicRepository(MediaStoreAudioSource(appContext))
