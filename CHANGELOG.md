@@ -4,6 +4,19 @@ All notable changes to Music will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [0.0.3] - 2026-12-31
+
+### 新增
+
+- 多队列：当前播放队列可保存为命名队列（最多 10 条，名字最长 40 字，自动折叠空白），队列弹层新增「保存队列」入口与已保存队列芯片，支持一键切换 / 恢复与删除；切换后保持当前播放 / 暂停状态，睡眠定时与均衡器设置不受影响（`domain/playback/SavedQueue` 的 `QueueLibrary` / `QueueLibraryCodec` 纯逻辑 + `data/QueueLibraryStore` 持久化，`QueueLibraryTest` 18 项单测）。
+- 本地无缝播放：ExoPlayer 播放列表改为按播放顺序排列（物理索引 == 队列游标），由播放器原生衔接切歌，消除曲目间停顿；随机 + 列表循环播完一轮后自动重排后续曲目（`PlaybackQueue.reshuffleUpcoming`）。
+- 单元测试合计 29 个测试类 300 个 JVM 测试，全部通过（新增 `QueueOrderSyncTest` 9 项、`QueueLibraryTest` 18 项，`PlaybackQueueTest` 新增 4 项）。
+
+### 变更
+
+- 重构切歌逻辑：播放 / 跳播 / 队列重排 / 移除统一经服务命令处理，重排通过 `QueueOrderSync` 计算最小移动并镜像到播放器（`QueueOrderSyncTest` 9 项单测覆盖随机排列还原）；「播完当前曲目」睡眠定时改为仅在该模式选择时临时启用曲末暂停并强制不循环，其余时间保持无缝衔接，二者不再冲突。
+- 队列快照按自然顺序还原曲目列表，保存 / 恢复 / 切换共用同一安装路径，冷启动恢复仍保持暂停。
+
 ## [0.0.2] - 2026-12-30
 
 ### 新增
