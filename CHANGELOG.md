@@ -4,7 +4,7 @@ All notable changes to Music will be documented in this file.
 
 The format is based on Keep a Changelog.
 
-## [Unreleased]
+## [0.0.2] - 2026-12-30
 
 ### 新增
 
@@ -24,6 +24,7 @@ The format is based on Keep a Changelog.
 
 ### 变更
 
+- 版本号升至 `0.0.2`（`VERSION_NAME=0.0.2`，`VERSION_CODE=2`），只改 `gradle.properties`，包名与 `zenkitCommon` 依赖未动。
 - 桌面小部件仅在可见内容（曲目、歌手、封面、播放状态、秒级进度、深色模式）变化时重绘，移除小部件时清理缓存；最小高度调整为 104dp 以容纳进度行与上一首按钮。
 - 专辑 / 歌手 / 文件夹详情摘要改用字符串资源，随系统语言切换。
 - 更换封面流程适配进程重建：待处理的相册选择可随界面状态恢复，封面写入改为临时文件原子替换。
