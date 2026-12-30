@@ -23,6 +23,7 @@ import com.zenkit.music.data.LyricsFileStore
 import com.zenkit.music.data.LyricsStore
 import com.zenkit.music.data.MusicRepository
 import com.zenkit.music.data.PlaylistRepository
+import com.zenkit.music.data.QueueLibraryStore
 import com.zenkit.music.data.RecentPlaysRepository
 import com.zenkit.music.data.TrackRecordStore
 import com.zenkit.music.domain.format.AudioPermissionRules
@@ -38,10 +39,12 @@ import com.zenkit.music.domain.lyrics.LyricsText
 import com.zenkit.music.domain.model.Track
 import com.zenkit.music.domain.playback.EqualizerSettings
 import com.zenkit.music.domain.playback.PlaybackUiState
+import com.zenkit.music.domain.playback.QueueLibrary
+import com.zenkit.music.domain.playback.QueueNameError
 import com.zenkit.music.domain.playback.RepeatMode
+import com.zenkit.music.domain.playback.SavedQueue
 import com.zenkit.music.domain.playback.SleepTimerMode
 import com.zenkit.music.domain.playlist.Playlist
-import com.zenkit.music.playback.MediaItemMapper
 import com.zenkit.music.playback.PlaybackCommand
 import com.zenkit.music.playback.PlaybackConnection
 import com.zenkit.music.playback.PlaybackHub
@@ -64,6 +67,7 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
+import java.util.UUID
 import kotlin.coroutines.resume
 
 enum class LibraryTab { SONGS, ALBUMS, ARTISTS, FOLDERS, PLAYLISTS, FAVORITES, RECENT }
@@ -117,6 +121,7 @@ class MusicViewModel(
     private val lyricsFileStore: LyricsFileStore,
     private val coverStore: CoverStore,
     private val libraryPreferences: LibraryPreferences,
+    private val queueLibraryStore: QueueLibraryStore,
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(
@@ -125,6 +130,9 @@ class MusicViewModel(
     val ui: StateFlow<LibraryUiState> = _ui.asStateFlow()
     val library: StateFlow<LibrarySnapshot> = repository.library
     val playback: StateFlow<PlaybackUiState> = hub.state
+
+    private val _savedQueues = MutableStateFlow(queueLibraryStore.load())
+    val savedQueues: StateFlow<List<SavedQueue>> = _savedQueues.asStateFlow()
 
     val playlists: StateFlow<List<Playlist>> = playlistRepository.playlists
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -486,13 +494,11 @@ class MusicViewModel(
 
     fun playTracks(tracks: List<Track>, startIndex: Int) {
         if (tracks.isEmpty()) return
-        val items = tracks.map(MediaItemMapper::toMediaItem)
         val index = startIndex.coerceIn(0, tracks.lastIndex)
         viewModelScope.launch {
-            val controller = awaitController() ?: return@launch
-            controller.setMediaItems(items, index, 0L)
-            controller.prepare()
-            controller.play()
+            // Ensure the service is bound (and its command handler registered) before dispatching.
+            awaitController() ?: return@launch
+            hub.dispatch(PlaybackCommand.PlayTracks(tracks, index))
         }
     }
 
@@ -533,9 +539,10 @@ class MusicViewModel(
 
     fun playQueuePosition(orderPosition: Int) {
         val state = hub.state.value
-        val target = state.order.getOrNull(orderPosition) ?: return
+        if (orderPosition !in state.order.indices) return
+        // The physical playlist is in play order, so the order position is the player index.
         withController { controller ->
-            controller.seekTo(target, 0L)
+            controller.seekTo(orderPosition, 0L)
             controller.play()
         }
         closeQueue()
@@ -555,6 +562,38 @@ class MusicViewModel(
 
     fun setEqualizer(settings: EqualizerSettings) {
         hub.dispatch(PlaybackCommand.SetEqualizer(settings))
+    }
+
+    // ---- Saved queues ----
+
+    fun queueNameError(raw: String): QueueNameError? = QueueLibrary.nameError(raw, _savedQueues.value)
+
+    fun saveCurrentQueue(name: String) {
+        val state = hub.state.value
+        if (state.isEmpty) return
+        if (QueueLibrary.nameError(name, _savedQueues.value) != null) return
+        val position = connection.controllerOrNull()?.currentPosition?.coerceAtLeast(0L) ?: state.positionMs
+        val snapshot = QueueLibrary.snapshotOf(state, position)
+        val updated = QueueLibrary.add(
+            queues = _savedQueues.value,
+            id = UUID.randomUUID().toString(),
+            name = name,
+            snapshot = snapshot,
+            savedAtMs = System.currentTimeMillis(),
+        )
+        _savedQueues.value = updated
+        queueLibraryStore.save(updated)
+    }
+
+    fun switchToSavedQueue(id: String) {
+        val saved = QueueLibrary.find(_savedQueues.value, id) ?: return
+        hub.dispatch(PlaybackCommand.SwitchQueue(saved.snapshot))
+    }
+
+    fun deleteSavedQueue(id: String) {
+        val updated = QueueLibrary.remove(_savedQueues.value, id)
+        _savedQueues.value = updated
+        queueLibraryStore.save(updated)
     }
 
     private fun withController(block: (MediaController) -> Unit) {
@@ -593,6 +632,7 @@ class MusicViewModel(
                     lyricsFileStore = app.container.lyricsFileStore,
                     coverStore = app.container.coverStore,
                     libraryPreferences = app.container.libraryPreferences,
+                    queueLibraryStore = app.container.queueLibraryStore,
                 )
             }
         }
