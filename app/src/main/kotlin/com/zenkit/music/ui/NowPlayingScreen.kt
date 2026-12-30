@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,6 +108,7 @@ fun NowPlayingScreen(
 ) {
     val track = state.currentTrack ?: return
     val scheme = MaterialTheme.colorScheme
+    val haptics = rememberMusicHaptics()
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var showSleepTimerSheet by remember { mutableStateOf(false) }
     var showEqualizerSheet by remember { mutableStateOf(false) }
@@ -129,7 +132,32 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(scheme.background),
+            .background(scheme.background)
+            // Swipe up anywhere on the player to pull out the queue. Lyrics mode keeps its own
+            // scrolling, so the gesture is only armed while the cover is showing.
+            .pointerInput(showLyrics) {
+                if (showLyrics) return@pointerInput
+                val threshold = 96.dp.toPx()
+                var travelled = 0f
+                var triggered = false
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        travelled = 0f
+                        triggered = false
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        if (!triggered) {
+                            travelled += dragAmount
+                            if (travelled <= -threshold) {
+                                triggered = true
+                                onOpenQueue()
+                            }
+                        }
+                    },
+                    onDragEnd = { travelled = 0f },
+                    onDragCancel = { travelled = 0f },
+                )
+            },
     ) {
         NowPlayingBackdrop(albumId = track.albumId, modifier = Modifier.fillMaxSize())
         Column(
@@ -243,7 +271,13 @@ fun NowPlayingScreen(
                                     modifier = Modifier
                                         .size(artSize)
                                         .shadow(22.dp, artShape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
-                                        .clip(artShape),
+                                        .clip(artShape)
+                                        .pressClickable(
+                                            haptics = haptics,
+                                            pressedScale = 0.98f,
+                                            onClickLabel = stringResource(R.string.lyrics_title),
+                                            onClick = { showLyrics = !showLyrics },
+                                        ),
                                 ) {
                                     AlbumArt(albumId = albumId, size = artSize, corner = 30.dp, shimmer = true)
                                     if (albumId > 0L) {

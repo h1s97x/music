@@ -1,5 +1,6 @@
 package com.zenkit.music.ui.components
 
+import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -8,6 +9,7 @@ import android.os.Build
 import android.util.LruCache
 import android.util.Size
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -38,8 +41,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.palette.graphics.Palette
 import com.zenkit.music.data.CoverStore
 import com.zenkit.music.domain.format.ArtworkTones
+import com.zenkit.music.domain.format.BackdropTones
 import com.zenkit.music.ui.theme.MusicDesign
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -237,44 +242,106 @@ fun AlbumArt(
 }
 
 /**
- * Full-bleed now-playing background: the blurred cover when available, otherwise the album's
- * tone gradient, fading into the page background so foreground text stays readable.
+ * Extracts the two gradient stops for [albumId] from its cover. Palette needs software pixels, so a
+ * hardware bitmap is copied first; every failure just leaves the placeholder gradient in place.
+ */
+@Composable
+private fun rememberBackdropGradient(albumId: Long): Pair<Int, Int>? {
+    val context = LocalContext.current
+    val revision by AlbumArtCache.revision.collectAsState()
+    val gradient by produceState<Pair<Int, Int>?>(initialValue = null, key1 = albumId, key2 = revision) {
+        val bitmap = AlbumArtCache.cached(albumId)
+            ?: withContext(Dispatchers.IO) { AlbumArtCache.load(context.applicationContext, albumId) }
+            ?: return@produceState
+        value = withContext(Dispatchers.Default) {
+            val palette = runCatching {
+                val readable = if (bitmap.config == Bitmap.Config.HARDWARE) {
+                    bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    bitmap
+                }
+                Palette.from(readable).generate()
+            }.getOrNull() ?: return@withContext null
+            BackdropTones.gradient(
+                listOfNotNull(
+                    palette.vibrantSwatch?.rgb,
+                    palette.darkVibrantSwatch?.rgb,
+                    palette.mutedSwatch?.rgb,
+                    palette.darkMutedSwatch?.rgb,
+                    palette.dominantSwatch?.rgb,
+                ),
+            )
+        }
+    }
+    return gradient
+}
+
+/**
+ * Full-bleed now-playing background: a gradient built from the cover's own colours, plus a lightly
+ * blurred cover on API 31+ devices with enough memory. Low-memory and older devices degrade to the
+ * pure gradient. A scrim fades everything into the page background so text stays readable.
  */
 @Composable
 fun NowPlayingBackdrop(
     albumId: Long,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val state = rememberAlbumArt(albumId)
     val seed = albumId.coerceAtLeast(0L)
     val backdrop = MaterialTheme.colorScheme.background
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val canBlur = remember(context) {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        BackdropTones.canBlur(
+            sdkInt = Build.VERSION.SDK_INT,
+            isLowRamDevice = activityManager?.isLowRamDevice == true,
+        )
+    }
+    val gradient = rememberBackdropGradient(albumId)
+    // Transparent means "no palette yet", which leaves the placeholder gradient visible underneath.
+    val topColor by animateColorAsState(
+        targetValue = Color(gradient?.first ?: 0),
+        animationSpec = tween(durationMillis = 420),
+        label = "backdropTop",
+    )
+    val bottomColor by animateColorAsState(
+        targetValue = Color(gradient?.second ?: 0),
+        animationSpec = tween(durationMillis = 420),
+        label = "backdropBottom",
+    )
     Box(modifier = modifier) {
         ArtworkPlaceholder(
             seed = seed,
             modifier = Modifier.matchParentSize(),
             iconFraction = 0f,
         )
-        AnimatedVisibility(
-            visible = state is ArtLoadState.Ready,
-            enter = fadeIn(tween(420)),
-            exit = fadeOut(tween(200)),
-            modifier = Modifier.matchParentSize(),
-        ) {
-            val ready = state as? ArtLoadState.Ready ?: return@AnimatedVisibility
-            Image(
-                bitmap = ready.image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = 1.35f
-                        scaleY = 1.35f
-                        alpha = if (canBlur) 0.82f else 0.24f
-                    }
-                    .blur(64.dp),
-            )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(Brush.verticalGradient(listOf(topColor, bottomColor))),
+        )
+        if (canBlur) {
+            AnimatedVisibility(
+                visible = state is ArtLoadState.Ready,
+                enter = fadeIn(tween(420)),
+                exit = fadeOut(tween(200)),
+                modifier = Modifier.matchParentSize(),
+            ) {
+                val ready = state as? ArtLoadState.Ready ?: return@AnimatedVisibility
+                Image(
+                    bitmap = ready.image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.35f
+                            scaleY = 1.35f
+                            alpha = 0.55f
+                        }
+                        .blur(48.dp),
+                )
+            }
         }
         Box(
             modifier = Modifier
