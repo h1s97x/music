@@ -4,6 +4,14 @@ All notable changes to Music will be documented in this file.
 
 The format is based on Keep a Changelog.
 
+## [0.0.4] - 2027-01-01
+
+### 新增
+
+- CI 与覆盖率门禁：`.cnb.yml` 中 `main.push` 的 `build-and-test` 与新增的 `pull_request` 作业 `pull-request-check` 统一运行 `:app:testDebugUnitTest`、`:app:assembleDebug`、`:app:ktlintCheck`、`:app:koverXmlReportDebug`、`:app:koverVerifyDebug`；PR 作业不引用密钥、不同步 GitHub，`sync-to-github` 仍只在推送 `main` 时执行。
+- Kover 覆盖率验证：`app/build.gradle.kts` 为 `debug` 变体配置行覆盖率门槛 `minBound(13)`（当前基线 17.33%，1122 / 6474 行，留约 4.3 个百分点余量），低于门槛时 `koverVerifyDebug` 失败。
+- 文档：README 新增「CI 与覆盖率」章节，`docs/ENGINEERING.md` 同步 CI、本地基线与 Kover 覆盖率数据（29 个测试类 300 项单测；行 17.33%、指令 14.26%、分支 24.51%、方法 25.47%、类 30.57%）。
+
 ## [0.0.3] - 2026-12-31
 
 ### 新增

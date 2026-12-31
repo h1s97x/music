@@ -20,9 +20,11 @@
 - [x] 记住歌曲页签的排序方式：切换排序键与升降序后持久化，重启应用后保持
 - [x] 多队列：当前队列可保存为命名队列（最多 10 条），支持切换与恢复，切换后保持播放 / 暂停状态，与「播完当前曲目」睡眠定时兼容
 - [x] 本地无缝播放：ExoPlayer 播放列表按播放顺序排列、由播放器原生衔接切歌，重构切歌 / 随机 / 循环逻辑，与「播完当前曲目」定时不冲突
+- [x] CI 与覆盖率门禁：CNB 推送与 PR 作业统一运行 `testDebugUnitTest` / `assembleDebug` / `ktlintCheck` / `koverXmlReportDebug` / `koverVerifyDebug`（PR 作业不引用密钥、不同步 GitHub）；Kover 行覆盖率门槛 13%（基线 17.33%，29 类 300 项单测）
 
 ## 未完成
 
+- [ ] CNB 云端流水线首次实跑确认：推送后在 CNB 页面确认 `build-and-test`、`sync-to-github` 与（提出 PR 时）`pull-request-check` 均通过；本地仅验证了相同命令与 `.cnb.yml` 配置
 - [ ] 本轮新增功能真机验收：播放页 2.0、歌词导入与编码、收藏 / 最近 / 失效置灰、睡眠渐弱；验收步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
 - [ ] 多队列与无缝播放真机验收：保存 / 命名 / 切换 / 删除队列、切换后播放状态与定时兼容、曲目间无缝衔接、随机 + 列表循环重排；验收步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
 - [ ] 真机长时间播放、锁屏 / 耳机按键、多机型兼容性验收：需要真机，本机规则禁止开启模拟器或新建 AVD；验收步骤见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)
