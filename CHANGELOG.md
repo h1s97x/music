@@ -12,6 +12,10 @@ The format is based on Keep a Changelog.
 - Kover 覆盖率验证：`app/build.gradle.kts` 为 `debug` 变体配置行覆盖率门槛 `minBound(13)`（当前基线 17.33%，1122 / 6474 行，留约 4.3 个百分点余量），低于门槛时 `koverVerifyDebug` 失败。
 - 文档：README 新增「CI 与覆盖率」章节，`docs/ENGINEERING.md` 同步 CI、本地基线与 Kover 覆盖率数据（29 个测试类 300 项单测；行 17.33%、指令 14.26%、分支 24.51%、方法 25.47%、类 30.57%）。
 
+### 变更
+
+- 版本号升至 `0.0.4`（`VERSION_NAME=0.0.4`，`VERSION_CODE=4`），只改 `gradle.properties`，包名与 `zenkitCommon` 依赖未动。
+
 ## [0.0.3] - 2026-12-31
 
 ### 新增
